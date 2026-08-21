@@ -1,0 +1,38 @@
+import os
+from dotenv import load_dotenv
+
+from app.db import get_connection
+from app.sync_engine import (
+    sync_customers,
+    sync_contacts,
+)
+
+load_dotenv()
+
+CUSTOMERS_WEBHOOK_URL = os.getenv(
+    "WECOM_CUSTOMERS_WEBHOOK_URL"
+)
+
+CONTACTS_WEBHOOK_URL = os.getenv(
+    "WECOM_CONTACTS_WEBHOOK_URL"
+)
+
+
+def main():
+    with get_connection() as conn:
+
+        # 顺序非常重要：
+        # Customers必须先于Contacts
+        sync_customers(
+            conn,
+            CUSTOMERS_WEBHOOK_URL
+        )
+
+        sync_contacts(
+            conn,
+            CONTACTS_WEBHOOK_URL
+        )
+
+
+if __name__ == "__main__":
+    main()

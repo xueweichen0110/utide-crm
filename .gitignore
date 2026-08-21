@@ -1,0 +1,28 @@
+# Python virtual environment
+.venv/
+venv/
+
+# Environment variables / secrets
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Database backups / data
+*.dump
+*.backup
+*.sql.gz
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
