@@ -3,7 +3,8 @@ CUSTOMER_FIELD_MAP = {
     "country": "f3tCcU",
     "state": "fTbE8q",
     "source": "f7GD67",
-    "notes": "fWkrg2"
+    "notes": "fWkrg2",
+    "salesperson_userid": "f8eZqC",
 }
 
 CUSTOMER_FIELD_TYPES = {
@@ -11,5 +12,6 @@ CUSTOMER_FIELD_TYPES = {
     "country": "text",
     "state": "text",
     "source": "single_select",
-    "notes": "text"
+    "notes": "text",
+    "salesperson_userid": "user",
 }

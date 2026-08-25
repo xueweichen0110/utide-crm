@@ -23,6 +23,9 @@ class CustomerInput(BaseModel):
     country_region: Optional[str] = None
     source: Optional[str] = None
 
+class ActorInput(BaseModel):
+    wecom_userid: str
+    display_name: Optional[str] = None
 
 class ContactInput(BaseModel):
     contact_name: str
@@ -61,6 +64,7 @@ class OpportunityInput(BaseModel):
 
 
 class SalesIntake(BaseModel):
+    actor: ActorInput
     customer: CustomerInput
     contact: Optional[ContactInput] = None
     activity: ActivityInput
@@ -118,16 +122,20 @@ def create_sales_intake(data: SalesIntake):
                             customer_type,
                             country_region,
                             source,
+                            salesperson_userid,
+                            salesperson_name,
                             sync_status
                         )
-                        VALUES (%s, %s, %s, %s, 'pending')
+                        VALUES (%s, %s, %s, %s, %s, %s, 'pending')
                         RETURNING id
                         """,
                         (
-                            data.customer.customer_name,
-                            data.customer.customer_type,
-                            data.customer.country_region,
-                            data.customer.source
+                        data.customer.customer_name,
+                        data.customer.customer_type,
+                        data.customer.country_region,
+                        data.customer.source,
+                        data.actor.wecom_userid,
+                        data.actor.display_name
                         )
                     )
 
@@ -204,10 +212,13 @@ def create_sales_intake(data: SalesIntake):
                                 department,
                                 email,
                                 phone,
+                                salesperson_userid,
+                                salesperson_name,
                                 sync_status
                             )
                             VALUES (
-                                %s, %s, %s, %s, %s, %s, 'pending'
+                                %s, %s, %s, %s, %s, %s,
+                                %s, %s, 'pending'
                             )
                             RETURNING id
                             """,
@@ -217,7 +228,9 @@ def create_sales_intake(data: SalesIntake):
                                 data.contact.position,
                                 data.contact.department,
                                 data.contact.email,
-                                data.contact.phone
+                                data.contact.phone,
+                                data.actor.wecom_userid,
+                                data.actor.display_name
                             )
                         )
 
@@ -326,12 +339,14 @@ def create_sales_intake(data: SalesIntake):
                                 core_concern,
                                 next_action,
                                 expected_close_cycle,
+                                salesperson_userid,
+                                salesperson_name,
                                 sync_status
                             )
                             VALUES (
                                 %s, %s, %s, %s, %s,
                                 %s, %s, %s, %s, %s,
-                                %s, 'pending'
+                                %s, %s, %s,'pending'
                             )
                             RETURNING id
                             """,
@@ -346,7 +361,9 @@ def create_sales_intake(data: SalesIntake):
                                 data.opportunity.customer_need,
                                 data.opportunity.core_concern,
                                 data.opportunity.next_action,
-                                data.opportunity.expected_close_cycle
+                                data.opportunity.expected_close_cycle,
+                                data.actor.wecom_userid,
+                                data.actor.display_name
                             )
                         )
 
@@ -392,13 +409,15 @@ def create_sales_intake(data: SalesIntake):
                         next_followup_date,
                         salesperson,
                         is_effective,
+                        salesperson_userid,
+                        salesperson_name,
                         sync_status
                     )
                     VALUES (
                         %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s,
-                        'pending'
+                        %s, %s, 'pending'
                     )
                     RETURNING id
                     """,
@@ -417,7 +436,9 @@ def create_sales_intake(data: SalesIntake):
                         data.activity.next_action,
                         data.activity.next_followup_date,
                         data.activity.salesperson,
-                        data.activity.is_effective
+                        data.activity.is_effective,
+                        data.actor.wecom_userid,
+                        data.actor.display_name
                     )
                 )
 

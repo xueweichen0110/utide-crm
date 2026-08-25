@@ -5,6 +5,8 @@ from app.db import get_connection
 from app.sync_engine import (
     sync_customers,
     sync_contacts,
+    sync_opportunities,
+    sync_sales_activities,
 )
 
 load_dotenv()
@@ -17,6 +19,21 @@ CONTACTS_WEBHOOK_URL = os.getenv(
     "WECOM_CONTACTS_WEBHOOK_URL"
 )
 
+OPPORTUNITIES_WEBHOOK_URL = os.getenv(
+    "WECOM_OPPORTUNITIES_WEBHOOK_URL"
+)
+
+SALES_ACTIVITIES_WEBHOOK_URL = os.getenv(
+    "WECOM_SALES_ACTIVITIES_WEBHOOK_URL"
+)
+
+
+
+# def main():
+#     sync_customers()
+#     sync_contacts()
+#     sync_opportunities()
+#     sync_sales_activities()
 
 def main():
     with get_connection() as conn:
@@ -31,6 +48,16 @@ def main():
         sync_contacts(
             conn,
             CONTACTS_WEBHOOK_URL
+        )
+
+        sync_opportunities(
+            conn,
+            OPPORTUNITIES_WEBHOOK_URL
+        )
+        
+        sync_sales_activities(
+            conn,
+            SALES_ACTIVITIES_WEBHOOK_URL
         )
 
 

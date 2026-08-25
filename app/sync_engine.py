@@ -1,141 +1,47 @@
+from psycopg.rows import dict_row
+from datetime import date, datetime
+
+from app.wecom_client import (
+    send_add_record,
+    send_update_record,
+)
+
+from app.mappings.customers import (
+    CUSTOMER_FIELD_MAP,
+    CUSTOMER_FIELD_TYPES,
+)
+
 from app.mappings.contacts import (
     CONTACT_FIELD_MAP,
     CONTACT_FIELD_TYPES,
 )
 
-def get_pending_contacts(conn):
-    with conn.cursor() as cur:
-        cur.execute("""
-            SELECT
-                c.id,
-                c.contact_code,
-                c.contact_name,
-                c.position,
-                c.department,
-                c.email,
-                c.phone,
-                c.wecom_record_id,
+from app.mappings.opportunities import (
+    OPPORTUNITY_FIELD_MAP,
+    OPPORTUNITY_FIELD_TYPES,
+)
 
-                c.customer_id,
-
-                -- 关键：
-                -- 把 PostgreSQL customer_id 转成企业微信 record_id
-                cu.wecom_record_id AS customer_wecom_record_id
-
-            FROM contacts c
-
-            JOIN customers cu
-                ON c.customer_id = cu.id
-
-            WHERE c.sync_status = 'pending'
-
-            ORDER BY c.id
-        """)
-
-        columns = [desc.name for desc in cur.description]
-
-        return [
-            dict(zip(columns, row))
-            for row in cur.fetchall()
-        ]
-
-def mark_contact_synced(conn, contact_id, record_id):
-    with conn.cursor() as cur:
-        cur.execute("""
-            UPDATE contacts
-            SET
-                wecom_record_id = %s,
-                sync_status = 'synced',
-                last_synced_at = CURRENT_TIMESTAMP,
-                sync_error = NULL
-            WHERE id = %s
-        """, (record_id, contact_id))
+from app.mappings.sales_activities import (
+    SALES_ACTIVITY_FIELD_MAP,
+    SALES_ACTIVITY_FIELD_TYPES,
+)
 
 
-def mark_contact_failed(conn, contact_id, error):
-    with conn.cursor() as cur:
-        cur.execute("""
-            UPDATE contacts
-            SET
-                sync_status = 'failed',
-                sync_error = %s
-            WHERE id = %s
-        """, (str(error), contact_id))
+ALLOWED_SYNC_TABLES = {
+    "customers",
+    "contacts",
+    "opportunities",
+    "sales_activities",
+}
 
-def sync_contacts(conn, webhook_url):
-    contacts = get_pending_contacts(conn)
 
-    print(f"Found {len(contacts)} pending contacts")
+# ============================================================
+# Shared helpers
+# ============================================================
 
-    for contact in contacts:
-
-        try:
-            # 如果Customer还没同步到企业微信，
-            # 就不能建立关联字段
-            if not contact["customer_wecom_record_id"]:
-                raise RuntimeError(
-                    f"Customer {contact['customer_id']} "
-                    "has not been synced to WeCom yet."
-                )
-
-            values = build_wecom_values(
-                contact,
-                CONTACT_FIELD_MAP,
-                CONTACT_FIELD_TYPES
-            )
-
-            if contact["wecom_record_id"]:
-                send_update_record(
-                    webhook_url,
-                    contact["wecom_record_id"],
-                    values
-                )
-
-                record_id = contact["wecom_record_id"]
-
-                print(
-                    f"Updated contact "
-                    f"{contact['contact_code']} "
-                    f"→ {record_id}"
-                )
-
-            else:
-                record_id = send_add_record(
-                    webhook_url,
-                    values
-                )
-
-                print(
-                    f"Inserted contact "
-                    f"{contact['contact_code']} "
-                    f"→ {record_id}"
-                )
-
-            mark_contact_synced(
-                conn,
-                contact["id"],
-                record_id
-            )
-
-            conn.commit()
-
-        except Exception as e:
-            conn.rollback()
-
-            mark_contact_failed(
-                conn,
-                contact["id"],
-                e
-            )
-
-            conn.commit()
-
-            print(
-                f"Failed contact "
-                f"{contact['contact_code']}: {e}"
-            )
 
 def build_wecom_values(record, field_map, field_types):
+    """Convert one PostgreSQL record into WeCom SmartSheet field values."""
     values = {}
 
     for db_field, wecom_field_id in field_map.items():
@@ -153,183 +59,441 @@ def build_wecom_values(record, field_map, field_types):
             values[wecom_field_id] = [
                 {
                     "type": "text",
-                    "text": str(value)
+                    "text": str(value),
                 }
             ]
 
         elif field_type == "single_select":
             values[wecom_field_id] = [
                 {
-                    "text": str(value)
+                    "text": str(value),
                 }
             ]
 
         elif field_type == "number":
-            values[wecom_field_id] = value
+            values[wecom_field_id] = float(value)
 
         elif field_type == "url":
-
+            text_value = str(value)
             values[wecom_field_id] = [
-
                 {
-
                     "type": "url",
-
-                    "text": str(value),
-
+                    "text": text_value,
                     "link": (
-
-                        str(value)
-
-                        if str(value).startswith(("http://", "https://", "mailto:"))
-
-                        else f"mailto:{value}"
-
-                    )
-
+                        text_value
+                        if text_value.startswith(("http://", "https://", "mailto:"))
+                        else f"mailto:{text_value}"
+                    ),
                 }
-
             ]
 
-
         elif field_type == "phone":
-
-            phone_val = "".join(
-
-                filter(str.isdigit, str(value))
-
-            )
-
-            if phone_val:
-                values[wecom_field_id] = phone_val
+            phone_value = "".join(filter(str.isdigit, str(value)))
+            if phone_value:
+                values[wecom_field_id] = phone_value
 
         elif field_type == "two_way_link_records":
             values[wecom_field_id] = [
                 {
-                    "record_id": str(value)
+                    "record_id": str(value),
                 }
             ]
 
+        elif field_type == "user":
+            # Keep this format only if it matches the user-field payload
+            # already validated in your WeCom SmartSheet setup.
+            values[wecom_field_id] = [str(value)]
+
+        elif field_type == "checkbox":
+            if isinstance(value, bool):
+                values[wecom_field_id] = value
+            elif isinstance(value, (int, float)):
+                values[wecom_field_id] = bool(value)
+            elif isinstance(value, str):
+                values[wecom_field_id] = (
+                    value.strip().lower()
+                    in ("true", "1", "yes", "y")
+                )
+            else:
+                values[wecom_field_id] = bool(value)
+
+        elif field_type == "date_time":
+            if isinstance(value, datetime):
+                values[wecom_field_id] = [
+                    {
+                        "type": "text",
+                        "text": value.strftime("%Y-%m-%d %H:%M:%S")
+                    }
+                ]
+            else:
+                raise ValueError(
+                    f"Invalid date_time value for '{db_field}': {value}"
+                )
+
+        elif field_type == "date":
+            if isinstance(value, datetime):
+                value = value.date()
+
+            if isinstance(value, date):
+                values[wecom_field_id] = str(
+                    int(
+                        datetime.combine(
+                            value,
+                            datetime.min.time()
+                        ).timestamp() * 1000
+                    )
+                )
+            else:
+                raise ValueError(
+                    f"Invalid date value for '{db_field}': {value}"
+                )
+
         else:
             raise ValueError(
-                f"Unsupported field type: {field_type}"
+                f"Unsupported field type '{field_type}' for database field '{db_field}'"
             )
 
     return values
 
-from app.wecom_client import (
-    send_add_record,
-    send_update_record,
-)
 
-from app.mappings.customers import (
-    CUSTOMER_FIELD_MAP,
-    CUSTOMER_FIELD_TYPES,
-)
+def mark_synced(conn, table_name, row_id, record_id):
+    """Mark one PostgreSQL row as successfully synchronized."""
+    if table_name not in ALLOWED_SYNC_TABLES:
+        raise ValueError(f"Invalid sync table: {table_name}")
 
-
-def get_pending_customers(conn):
     with conn.cursor() as cur:
-        cur.execute("""
-            SELECT
-                id,
-                customer_code,
-                customer_name,
-                source,
-                wecom_record_id
-            FROM customers
-            WHERE sync_status = 'pending'
-            ORDER BY id
-        """)
-
-        columns = [desc.name for desc in cur.description]
-
-        return [
-            dict(zip(columns, row))
-            for row in cur.fetchall()
-        ]
-
-
-def mark_synced(conn, customer_id, record_id):
-    with conn.cursor() as cur:
-        cur.execute("""
-            UPDATE customers
+        cur.execute(
+            f"""
+            UPDATE {table_name}
             SET
                 wecom_record_id = %s,
                 sync_status = 'synced',
                 last_synced_at = CURRENT_TIMESTAMP,
                 sync_error = NULL
             WHERE id = %s
-        """, (record_id, customer_id))
+            """,
+            (record_id, row_id),
+        )
 
 
-def mark_failed(conn, customer_id, error):
+def mark_failed(conn, table_name, row_id, error):
+    """Mark one PostgreSQL row as failed and preserve the error message."""
+    if table_name not in ALLOWED_SYNC_TABLES:
+        raise ValueError(f"Invalid sync table: {table_name}")
+
     with conn.cursor() as cur:
-        cur.execute("""
-            UPDATE customers
+        cur.execute(
+            f"""
+            UPDATE {table_name}
             SET
                 sync_status = 'failed',
                 sync_error = %s
             WHERE id = %s
-        """, (str(error), customer_id))
+            """,
+            (str(error)[:2000], row_id),
+        )
 
-def sync_customers(conn, webhook_url):
-    customers = get_pending_customers(conn)
 
-    print(f"Found {len(customers)} pending customers")
+def _sync_records(
+    conn,
+    webhook_url,
+    records,
+    *,
+    table_name,
+    code_field,
+    field_map,
+    field_types,
+    validate_record=None,
+):
+    """Shared add/update loop used by all four CRM tables."""
+    print(f"Found {len(records)} pending {table_name}")
 
-    for customer in customers:
+    for record in records:
+        row_id = record["id"]
+        display_code = record.get(code_field) or f"id={row_id}"
+
         try:
-            values = build_wecom_values(
-                customer,
-                CUSTOMER_FIELD_MAP,
-                CUSTOMER_FIELD_TYPES
-            )
+            if validate_record:
+                validate_record(record)
 
-            if customer["wecom_record_id"]:
+            values = build_wecom_values(
+                record,
+                field_map,
+                field_types,
+            )
+            # print(
+            #     f"DEBUG {table_name} "
+            #     f"{record.get(code_field)} values:",
+            #     values
+            # )
+
+            existing_record_id = record.get("wecom_record_id")
+
+            if existing_record_id:
                 send_update_record(
                     webhook_url,
-                    customer["wecom_record_id"],
-                    values
+                    existing_record_id,
+                    values,
                 )
-
-                record_id = customer["wecom_record_id"]
-
-                print(
-                    f"Updated {customer['customer_code']} "
-                    f"→ {record_id}"
-                )
-
+                record_id = existing_record_id
+                action = "Updated"
             else:
                 record_id = send_add_record(
                     webhook_url,
-                    values
+                    values,
                 )
-
-                print(
-                    f"Inserted {customer['customer_code']} "
-                    f"→ {record_id}"
-                )
+                action = "Inserted"
 
             mark_synced(
                 conn,
-                customer["id"],
-                record_id
+                table_name,
+                row_id,
+                record_id,
             )
-
             conn.commit()
 
-        except Exception as e:
+            print(f"{action} {table_name[:-1]} {display_code} → {record_id}")
+
+        except Exception as exc:
             conn.rollback()
 
             mark_failed(
                 conn,
-                customer["id"],
-                e
+                table_name,
+                row_id,
+                exc,
             )
-
             conn.commit()
 
-            print(
-                f"Failed {customer['customer_code']}: {e}"
-            )
+            print(f"Failed {table_name[:-1]} {display_code}: {exc}")
+
+
+# ============================================================
+# Customers
+# ============================================================
+
+
+def get_pending_customers(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT c.*
+            FROM customers c
+            WHERE
+                c.wecom_record_id IS NULL
+                OR c.sync_status IN ('pending', 'failed')
+                OR c.last_synced_at IS NULL
+                OR (
+                    c.updated_at IS NOT NULL
+                    AND c.last_synced_at IS NOT NULL
+                    AND c.updated_at > c.last_synced_at
+                )
+            ORDER BY c.id
+            """
+        )
+        return cur.fetchall()
+
+
+def sync_customers(conn, webhook_url):
+    customers = get_pending_customers(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        customers,
+        table_name="customers",
+        code_field="customer_code",
+        field_map=CUSTOMER_FIELD_MAP,
+        field_types=CUSTOMER_FIELD_TYPES,
+    )
+
+
+# ============================================================
+# Contacts
+# ============================================================
+
+
+def get_pending_contacts(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT
+                c.*,
+                cu.wecom_record_id AS customer_wecom_record_id
+            FROM contacts c
+            JOIN customers cu
+                ON c.customer_id = cu.id
+            WHERE
+                c.wecom_record_id IS NULL
+                OR c.sync_status IN ('pending', 'failed')
+                OR c.last_synced_at IS NULL
+                OR (
+                    c.updated_at IS NOT NULL
+                    AND c.last_synced_at IS NOT NULL
+                    AND c.updated_at > c.last_synced_at
+                )
+            ORDER BY c.id
+            """
+        )
+        return cur.fetchall()
+
+
+def _validate_contact(contact):
+    if not contact.get("customer_wecom_record_id"):
+        raise RuntimeError(
+            f"Customer {contact['customer_id']} has not been synced to WeCom yet."
+        )
+
+
+def sync_contacts(conn, webhook_url):
+    contacts = get_pending_contacts(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        contacts,
+        table_name="contacts",
+        code_field="contact_code",
+        field_map=CONTACT_FIELD_MAP,
+        field_types=CONTACT_FIELD_TYPES,
+        validate_record=_validate_contact,
+    )
+
+
+# ============================================================
+# Opportunities
+# ============================================================
+
+
+def get_pending_opportunities(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT
+                o.*,
+                c.wecom_record_id AS customer_wecom_record_id,
+                ct.wecom_record_id AS contact_wecom_record_id
+            FROM opportunities o
+            JOIN customers c
+                ON o.customer_id = c.id
+            LEFT JOIN contacts ct
+                ON o.contact_id = ct.id
+            WHERE
+                o.wecom_record_id IS NULL
+                OR o.sync_status IN ('pending', 'failed')
+                OR o.last_synced_at IS NULL
+                OR (
+                    o.updated_at IS NOT NULL
+                    AND o.last_synced_at IS NOT NULL
+                    AND o.updated_at > o.last_synced_at
+                )
+            ORDER BY o.id
+            """
+        )
+        return cur.fetchall()
+
+
+def _validate_opportunity(opportunity):
+    if not opportunity.get("customer_wecom_record_id"):
+        raise RuntimeError(
+            f"Customer {opportunity['customer_id']} has not been synced to WeCom yet."
+        )
+
+    if (
+        opportunity.get("contact_id") is not None
+        and not opportunity.get("contact_wecom_record_id")
+    ):
+        raise RuntimeError(
+            f"Contact {opportunity['contact_id']} has not been synced to WeCom yet."
+        )
+
+
+def sync_opportunities(conn, webhook_url):
+    opportunities = get_pending_opportunities(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        opportunities,
+        table_name="opportunities",
+        code_field="db_opportunity_code",
+        field_map=OPPORTUNITY_FIELD_MAP,
+        field_types=OPPORTUNITY_FIELD_TYPES,
+        validate_record=_validate_opportunity,
+    )
+
+
+# ============================================================
+# Sales activities
+# ============================================================
+
+
+def get_pending_sales_activities(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT
+                sa.*,
+                c.wecom_record_id AS customer_wecom_record_id,
+                ct.wecom_record_id AS contact_wecom_record_id,
+                o.wecom_record_id AS opportunity_wecom_record_id
+            FROM sales_activities sa
+            JOIN customers c
+                ON sa.customer_id = c.id
+            LEFT JOIN contacts ct
+                ON sa.contact_id = ct.id
+            LEFT JOIN opportunities o
+                ON sa.opportunity_id = o.id
+            WHERE
+                sa.wecom_record_id IS NULL
+                OR sa.sync_status IN ('pending', 'failed')
+                OR sa.last_synced_at IS NULL
+                OR (
+                    sa.updated_at IS NOT NULL
+                    AND sa.last_synced_at IS NOT NULL
+                    AND sa.updated_at > sa.last_synced_at
+                )
+                AND sa.id = 1
+            ORDER BY sa.id
+            """
+        )
+        return cur.fetchall()
+
+
+def _validate_sales_activity(activity):
+    if not activity.get("customer_wecom_record_id"):
+        raise RuntimeError(
+            f"Customer {activity['customer_id']} has not been synced to WeCom yet."
+        )
+
+    if (
+        activity.get("contact_id") is not None
+        and not activity.get("contact_wecom_record_id")
+    ):
+        raise RuntimeError(
+            f"Contact {activity['contact_id']} has not been synced to WeCom yet."
+        )
+
+    if (
+        activity.get("opportunity_id") is not None
+        and not activity.get("opportunity_wecom_record_id")
+    ):
+        raise RuntimeError(
+            f"Opportunity {activity['opportunity_id']} has not been synced to WeCom yet."
+        )
+
+
+def sync_sales_activities(conn, webhook_url):
+    activities = get_pending_sales_activities(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        activities,
+        table_name="sales_activities",
+        code_field="db_activity_code",
+        field_map=SALES_ACTIVITY_FIELD_MAP,
+        field_types=SALES_ACTIVITY_FIELD_TYPES,
+        validate_record=_validate_sales_activity,
+    )
+
