@@ -7,6 +7,7 @@ from app.sync_engine import (
     sync_contacts,
     sync_opportunities,
     sync_sales_activities,
+    sync_lead_signals,
 )
 
 load_dotenv()
@@ -27,7 +28,9 @@ SALES_ACTIVITIES_WEBHOOK_URL = os.getenv(
     "WECOM_SALES_ACTIVITIES_WEBHOOK_URL"
 )
 
-
+LEAD_SIGNALS_WEBHOOK_URL = os.getenv(
+    "WECOM_LEAD_SIGNALS_WEBHOOK_URL"
+)
 
 # def main():
 #     sync_customers()
@@ -59,6 +62,11 @@ def main():
             conn,
             SALES_ACTIVITIES_WEBHOOK_URL
         )
+        
+        sync_lead_signals(
+            conn,
+            LEAD_SIGNALS_WEBHOOK_URL
+        )        
 
 
 if __name__ == "__main__":

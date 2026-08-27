@@ -1,5 +1,9 @@
 from psycopg.rows import dict_row
 from datetime import date, datetime
+from app.mappings.lead_signals import (
+    LEAD_SIGNAL_FIELD_MAP,
+    LEAD_SIGNAL_FIELD_TYPES,
+)
 
 from app.wecom_client import (
     send_add_record,
@@ -32,6 +36,7 @@ ALLOWED_SYNC_TABLES = {
     "contacts",
     "opportunities",
     "sales_activities",
+    "lead_signals",
 }
 
 
@@ -221,11 +226,13 @@ def _sync_records(
                 field_map,
                 field_types,
             )
-            # print(
-            #     f"DEBUG {table_name} "
-            #     f"{record.get(code_field)} values:",
-            #     values
-            # )
+
+            if table_name == "lead_signals":
+                print(
+                    f"DEBUG {table_name} "
+                    f"{record.get(code_field)} values:",
+                    values
+                )
 
             existing_record_id = record.get("wecom_record_id")
 
@@ -497,3 +504,41 @@ def sync_sales_activities(conn, webhook_url):
         validate_record=_validate_sales_activity,
     )
 
+# ============================================================
+# Lead Signals
+# ============================================================
+def get_pending_lead_signals(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM lead_signals
+            WHERE
+                (
+                    wecom_record_id IS NULL
+                    OR sync_status IN ('pending', 'failed')
+                    OR last_synced_at IS NULL
+                    OR (
+                        updated_at IS NOT NULL
+                        AND updated_at > last_synced_at
+                    )
+                )
+            ORDER BY id
+            """
+        )
+
+        return cur.fetchall()
+
+
+def sync_lead_signals(conn, webhook_url):
+    signals = get_pending_lead_signals(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        signals,
+        table_name="lead_signals",
+        code_field="source_record_id",
+        field_map=LEAD_SIGNAL_FIELD_MAP,
+        field_types=LEAD_SIGNAL_FIELD_TYPES,
+    )
