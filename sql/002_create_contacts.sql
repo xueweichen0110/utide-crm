@@ -83,6 +83,7 @@ WHERE contact_code = 'CONT-TEST-001';
 CREATE INDEX idx_contacts_customer_id
 ON contacts(customer_id);
 
+--创建索引--
 CREATE INDEX idx_customers_wecom_record_id
 ON customers(wecom_record_id);
 

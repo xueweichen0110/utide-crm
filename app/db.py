@@ -14,4 +14,5 @@ DB_CONFIG = {
 
 
 def get_connection():
+    print("####开始连接数据库")
     return psycopg.connect(**DB_CONFIG)

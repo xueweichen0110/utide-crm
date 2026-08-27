@@ -194,6 +194,94 @@ def mark_failed(conn, table_name, row_id, error):
         )
 
 
+# ============================================================
+# Self-Healing helpers
+# ============================================================
+
+def is_record_not_found_error(exc: Exception) -> bool:
+    """
+    Determine if the exception indicates that the WeCom record
+    does not exist (was deleted manually).
+    """
+    msg = str(exc).lower()
+    # Common error codes / messages for "record not found"
+    return (
+        "40003" in msg or           # WeCom errcode for non-existent record
+        "record not found" in msg or
+        "记录不存在" in msg
+    )
+
+
+def invalidate_dependent_records(conn, table_name: str, row_id: int):
+    """
+    Mark all records that depend on this row as 'pending', so they
+    will be re-synced with the new wecom_record_id.
+    """
+    with conn.cursor() as cur:
+        if table_name == "customers":
+            # Customers are referenced by contacts, opportunities, sales_activities
+            cur.execute(
+                """
+                UPDATE contacts
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE customer_id = %s
+                """,
+                (row_id,)
+            )
+            cur.execute(
+                """
+                UPDATE opportunities
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE customer_id = %s
+                """,
+                (row_id,)
+            )
+            cur.execute(
+                """
+                UPDATE sales_activities
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE customer_id = %s
+                """,
+                (row_id,)
+            )
+
+        elif table_name == "contacts":
+            # Contacts are referenced by opportunities and sales_activities
+            cur.execute(
+                """
+                UPDATE opportunities
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE contact_id = %s
+                """,
+                (row_id,)
+            )
+            cur.execute(
+                """
+                UPDATE sales_activities
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE contact_id = %s
+                """,
+                (row_id,)
+            )
+
+        elif table_name == "opportunities":
+            # Opportunities are referenced by sales_activities
+            cur.execute(
+                """
+                UPDATE sales_activities
+                SET sync_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                WHERE opportunity_id = %s
+                """,
+                (row_id,)
+            )
+
+        # sales_activities has no downstream dependencies, so do nothing
+
+
+# ============================================================
+# Core sync loop
+# ============================================================
+
 def _sync_records(
     conn,
     webhook_url,
@@ -221,29 +309,81 @@ def _sync_records(
                 field_map,
                 field_types,
             )
-            # print(
-            #     f"DEBUG {table_name} "
-            #     f"{record.get(code_field)} values:",
-            #     values
-            # )
 
             existing_record_id = record.get("wecom_record_id")
 
             if existing_record_id:
-                send_update_record(
-                    webhook_url,
-                    existing_record_id,
-                    values,
-                )
-                record_id = existing_record_id
-                action = "Updated"
+                # -------------------------------------------------------
+                # UPDATE: try to update; if record not found, self-heal
+                # -------------------------------------------------------
+                try:
+                    send_update_record(
+                        webhook_url,
+                        existing_record_id,
+                        values,
+                    )
+                    record_id = existing_record_id
+                    action = "Updated"
+                except Exception as update_exc:
+                    # Check if it's a "record not found" error
+                    if is_record_not_found_error(update_exc):
+                        # Self-healing: recreate the record
+                        print(
+                            f"WeCom record {existing_record_id} for "
+                            f"{table_name[:-1]} {display_code} not found, "
+                            "recreating..."
+                        )
+                        try:
+                            new_record_id = send_add_record(
+                                webhook_url,
+                                values,
+                            )
+                            # Update current record with new wecom_record_id
+                            mark_synced(
+                                conn,
+                                table_name,
+                                row_id,
+                                new_record_id,
+                            )
+                            # Invalidate dependent records
+                            invalidate_dependent_records(
+                                conn,
+                                table_name,
+                                row_id,
+                            )
+                            conn.commit()
+                            print(
+                                f"Self-healed {table_name[:-1]} {display_code} "
+                                f"→ {new_record_id}"
+                            )
+                            continue  # successfully handled, skip final mark_failed
+                        except Exception as rebuild_exc:
+                            # Rebuild failed, rollback and mark failed
+                            conn.rollback()
+                            mark_failed(
+                                conn,
+                                table_name,
+                                row_id,
+                                rebuild_exc,
+                            )
+                            conn.commit()
+                            print(
+                                f"Failed self-healing {table_name[:-1]} "
+                                f"{display_code}: {rebuild_exc}"
+                            )
+                            continue  # skip further processing for this record
+                    else:
+                        # Other update errors: re-raise to be caught by outer except
+                        raise
             else:
+                # Insert new record
                 record_id = send_add_record(
                     webhook_url,
                     values,
                 )
                 action = "Inserted"
 
+            # If we reached here (update success or insert success), mark synced
             mark_synced(
                 conn,
                 table_name,
@@ -251,12 +391,12 @@ def _sync_records(
                 record_id,
             )
             conn.commit()
-
             print(f"{action} {table_name[:-1]} {display_code} → {record_id}")
 
         except Exception as exc:
+            # Catch-all for any other failure (including validation errors,
+            # network issues, etc.)
             conn.rollback()
-
             mark_failed(
                 conn,
                 table_name,
@@ -264,7 +404,6 @@ def _sync_records(
                 exc,
             )
             conn.commit()
-
             print(f"Failed {table_name[:-1]} {display_code}: {exc}")
 
 
@@ -496,4 +635,3 @@ def sync_sales_activities(conn, webhook_url):
         field_types=SALES_ACTIVITY_FIELD_TYPES,
         validate_record=_validate_sales_activity,
     )
-

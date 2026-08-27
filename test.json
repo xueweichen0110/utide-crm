@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "wecom_userid": "test_engineer",
+    "display_name": "测试工程师"
+  },
+  "customer": {
+    "customer_name": "蔚来汽车测试",
+    "customer_type": "企业",
+    "country_region": "中国",
+    "source": "命令行测试"
+  },
+  "contact": {
+    "contact_name": "李斌助理",
+    "email": "test@nio.com",
+    "phone": "13800138001"
+  },
+  "activity": {
+    "raw_text": "用户说想采购换电站设备，预算大约200万"
+  },
+  "opportunity": {
+    "should_create_or_update": true,
+    "product_name": "换电站",
+    "expected_quantity_g": 2000000
+  }
+}
