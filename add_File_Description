@@ -1,0 +1,7 @@
+1、新增fastapi启动、数据库同步crm定时任务，防止定时任务意外挂掉自启动
+2、使用方法：
+    下载run_devp.py   stop_dev.py scheduler_service.py   dev_supervisor.py
+    运行步骤：
+    1、pip insatll APScheduler==3.11.0
+    2、在run_devp.py目录下执行   python run_devp.py
+    3、停止执行   python stop_dev.py
