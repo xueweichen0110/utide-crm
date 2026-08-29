@@ -1,0 +1,338 @@
+# """
+# V7.2 Scheduler Service
+# Only scheduler_service.py changes:
+# - UTF-8 Chinese logs
+# - Windows safe log handling
+# - retry limit for log rotation errors
+# - capture sync output
+# - cleanup old logs
+# """
+#
+# from pathlib import Path
+# import time
+# import logging
+# import io
+# from datetime import datetime, timedelta
+# from contextlib import redirect_stdout, redirect_stderr
+# from apscheduler.schedulers.background import BackgroundScheduler
+#
+# ROOT = Path(__file__).resolve().parent
+# LOG_DIR = ROOT / "logs"
+# LOG_DIR.mkdir(exist_ok=True)
+#
+# STOP_FLAG = LOG_DIR / "stop.flag"
+# LOG_FILE = LOG_DIR / "scheduler.log"
+#
+# MAX_ROTATE_RETRY = 3
+# rotate_error_count = 0
+#
+#
+# class UTF8FileLogger(logging.Handler):
+#     def emit(self, record):
+#         try:
+#             with open(LOG_FILE, "a", encoding="utf-8-sig") as f:
+#                 f.write(self.format(record) + "\n")
+#         except Exception:
+#             pass
+#
+#
+# logger = logging.getLogger("scheduler")
+# logger.setLevel(logging.INFO)
+# logger.handlers.clear()
+# logger.propagate = False
+#
+# handler = UTF8FileLogger()
+# handler.setFormatter(
+#     logging.Formatter(
+#         "%(asctime)s [%(levelname)s] %(message)s",
+#         datefmt="%Y-%m-%d %H:%M:%S"
+#     )
+# )
+# logger.addHandler(handler)
+#
+#
+# def clean_old_logs():
+#     expire = datetime.now() - timedelta(minutes=60)
+#
+#     for file in LOG_DIR.glob("scheduler.log.*"):
+#         try:
+#             if datetime.fromtimestamp(file.stat().st_mtime) < expire:
+#                 file.unlink()
+#         except Exception:
+#             pass
+#
+#
+# class LogWriter(io.StringIO):
+#     def write(self, message):
+#         message = message.strip()
+#         if message:
+#             logger.info(message)
+#         return len(message)
+#
+#     def flush(self):
+#         pass
+#
+#
+# def sync_job():
+#     clean_old_logs()
+#
+#     logger.info("开始执行同步任务...")
+#
+#     writer = LogWriter()
+#
+#     try:
+#         with redirect_stdout(writer), redirect_stderr(writer):
+#             from run_sync import main
+#             main()
+#
+#         logger.info("同步任务完成。")
+#
+#     except Exception:
+#         logger.exception("同步任务异常。")
+#
+#
+# def main():
+#     clean_old_logs()
+#
+#     scheduler = BackgroundScheduler()
+#
+#     scheduler.add_job(
+#         sync_job,
+#         "interval",
+#         seconds=60,
+#         id="sync_job",
+#         replace_existing=True
+#     )
+#
+#     scheduler.start()
+#
+#     logger.info("Scheduler启动，每60秒执行一次同步任务。")
+#
+#     try:
+#         while True:
+#             if STOP_FLAG.exists():
+#                 logger.info("收到停止信号。")
+#                 break
+#             time.sleep(1)
+#
+#     finally:
+#         scheduler.shutdown(wait=True)
+#         logger.info("Scheduler已停止。")
+#
+#
+# if __name__ == "__main__":
+#     main()
+
+
+
+
+
+
+
+
+"""
+V7.3 Scheduler Service
+
+仅修改 scheduler_service.py
+
+修复：
+1. 中文日志乱码
+2. run_sync 输出乱码
+3. Windows GBK/UTF-8兼容
+4. 保留V7停止逻辑
+5. 保留60秒同步逻辑
+"""
+
+from pathlib import Path
+import time
+import logging
+import io
+import sys
+from datetime import datetime, timedelta
+from contextlib import redirect_stdout, redirect_stderr
+
+from apscheduler.schedulers.background import BackgroundScheduler
+
+
+ROOT = Path(__file__).resolve().parent
+LOG_DIR = ROOT / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+
+STOP_FLAG = LOG_DIR / "stop.flag"
+LOG_FILE = LOG_DIR / "scheduler.log"
+
+
+class UTF8FileHandler(logging.Handler):
+    """
+    Windows安全日志写入
+    避免TimedRotatingFileHandler文件锁问题
+    """
+
+    def emit(self, record):
+        try:
+            with open(
+                LOG_FILE,
+                "a",
+                encoding="utf-8-sig"
+            ) as f:
+                f.write(self.format(record) + "\n")
+        except Exception:
+            pass
+
+
+logger = logging.getLogger("scheduler")
+logger.setLevel(logging.INFO)
+logger.handlers.clear()
+logger.propagate = False
+
+handler = UTF8FileHandler()
+handler.setFormatter(
+    logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
+)
+
+logger.addHandler(handler)
+
+
+def clean_old_logs():
+    """
+    删除超过60分钟历史日志
+    """
+    expire = datetime.now() - timedelta(minutes=60)
+
+    for file in LOG_DIR.glob("scheduler.log.*"):
+        try:
+            if datetime.fromtimestamp(file.stat().st_mtime) < expire:
+                file.unlink()
+        except Exception:
+            pass
+
+
+class UnicodeLoggerWriter(io.TextIOBase):
+    """
+    捕获同步任务print输出
+
+    自动处理：
+    UTF-8
+    GBK
+    Windows中文编码
+    """
+
+    def write(self, message):
+
+        if not message:
+            return 0
+
+        try:
+            text = str(message)
+
+            if text.strip():
+                logger.info(
+                    text.strip()
+                )
+
+        except Exception:
+
+            try:
+                text = message.encode(
+                    "gbk",
+                    errors="ignore"
+                ).decode(
+                    "utf-8",
+                    errors="ignore"
+                )
+
+                if text.strip():
+                    logger.info(text.strip())
+
+            except Exception:
+                pass
+
+        return len(message)
+
+
+    def flush(self):
+        pass
+
+
+def sync_job():
+
+    clean_old_logs()
+
+    logger.info(
+        "开始执行同步任务..."
+    )
+
+    writer = UnicodeLoggerWriter()
+
+    try:
+
+        with redirect_stdout(writer), redirect_stderr(writer):
+
+            from run_sync import main
+
+            main()
+
+
+        logger.info(
+            "同步任务完成。"
+        )
+
+    except Exception:
+
+        logger.exception(
+            "同步任务异常。"
+        )
+
+
+def main():
+
+    clean_old_logs()
+
+    scheduler = BackgroundScheduler()
+
+    scheduler.add_job(
+        sync_job,
+        "interval",
+        seconds=60,
+        id="sync_job",
+        replace_existing=True
+    )
+
+    scheduler.start()
+
+    logger.info(
+        "Scheduler启动，每60秒执行一次同步任务。"
+    )
+
+
+    try:
+
+        while True:
+
+            if STOP_FLAG.exists():
+
+                logger.info(
+                    "收到停止信号。"
+                )
+
+                break
+
+            time.sleep(1)
+
+    finally:
+
+        scheduler.shutdown(
+            wait=True
+        )
+
+        logger.info(
+            "Scheduler已停止。"
+        )
+
+
+if __name__ == "__main__":
+    main()
+
