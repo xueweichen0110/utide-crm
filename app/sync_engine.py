@@ -1,5 +1,9 @@
 from psycopg.rows import dict_row
 from datetime import date, datetime
+from app.mappings.intelligence_runs import (
+    INTELLIGENCE_RUN_FIELD_MAP,
+    INTELLIGENCE_RUN_FIELD_TYPES,
+)
 from app.mappings.lead_signals import (
     LEAD_SIGNAL_FIELD_MAP,
     LEAD_SIGNAL_FIELD_TYPES,
@@ -37,6 +41,7 @@ ALLOWED_SYNC_TABLES = {
     "opportunities",
     "sales_activities",
     "lead_signals",
+    "intelligence_runs",
 }
 
 
@@ -105,10 +110,11 @@ def build_wecom_values(record, field_map, field_types):
             ]
 
         elif field_type == "user":
-            # Keep this format only if it matches the user-field payload
-            # already validated in your WeCom SmartSheet setup.
-            values[wecom_field_id] = [str(value)]
-
+            values[wecom_field_id] = [
+                {
+                    "user_id": str(value)
+                }
+            ]
         elif field_type == "checkbox":
             if isinstance(value, bool):
                 values[wecom_field_id] = value
@@ -122,19 +128,34 @@ def build_wecom_values(record, field_map, field_types):
             else:
                 values[wecom_field_id] = bool(value)
 
+        # elif field_type == "date_time":
+        #     if isinstance(value, datetime):
+        #         values[wecom_field_id] = [
+        #             {
+        #                 "type": "text",
+        #                 "text": value.strftime("%Y-%m-%d %H:%M:%S")
+        #             }
+        #         ]
+        #     else:
+        #         raise ValueError(
+        #             f"Invalid date_time value for '{db_field}': {value}"
+        #         )
         elif field_type == "date_time":
-            if isinstance(value, datetime):
-                values[wecom_field_id] = [
-                    {
-                        "type": "text",
-                        "text": value.strftime("%Y-%m-%d %H:%M:%S")
-                    }
-                ]
-            else:
-                raise ValueError(
-                    f"Invalid date_time value for '{db_field}': {value}"
+            if isinstance(value, date) and not isinstance(value, datetime):
+                value = datetime.combine(
+                    value,
+                    datetime.min.time(),
                 )
 
+            if isinstance(value, datetime):
+                values[wecom_field_id] = str(
+                    int(value.timestamp() * 1000)
+                )
+            else:
+                raise ValueError(
+                    f"Invalid date_time value for "
+                    f"'{db_field}': {value}"
+                )
         elif field_type == "date":
             if isinstance(value, datetime):
                 value = value.date()
@@ -152,6 +173,9 @@ def build_wecom_values(record, field_map, field_types):
                 raise ValueError(
                     f"Invalid date value for '{db_field}': {value}"
                 )
+        
+        elif field_type == "currency":
+            values[wecom_field_id] = float(value)
 
         else:
             raise ValueError(
@@ -460,12 +484,47 @@ def get_pending_sales_activities(conn):
                     AND sa.last_synced_at IS NOT NULL
                     AND sa.updated_at > sa.last_synced_at
                 )
-                AND sa.id = 1
             ORDER BY sa.id
             """
         )
         return cur.fetchall()
 
+def get_sales_activity_by_code(
+    conn,
+    db_activity_code,
+):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT
+                sa.*,
+
+                c.wecom_record_id
+                    AS customer_wecom_record_id,
+
+                ct.wecom_record_id
+                    AS contact_wecom_record_id,
+
+                o.wecom_record_id
+                    AS opportunity_wecom_record_id
+
+            FROM sales_activities sa
+
+            JOIN customers c
+                ON sa.customer_id = c.id
+
+            LEFT JOIN contacts ct
+                ON sa.contact_id = ct.id
+
+            LEFT JOIN opportunities o
+                ON sa.opportunity_id = o.id
+
+            WHERE sa.db_activity_code = %s
+            """,
+            (db_activity_code,),
+        )
+
+        return cur.fetchall()
 
 def _validate_sales_activity(activity):
     if not activity.get("customer_wecom_record_id"):
@@ -497,6 +556,39 @@ def sync_sales_activities(conn, webhook_url):
         conn,
         webhook_url,
         activities,
+        table_name="sales_activities",
+        code_field="db_activity_code",
+        field_map=SALES_ACTIVITY_FIELD_MAP,
+        field_types=SALES_ACTIVITY_FIELD_TYPES,
+        validate_record=_validate_sales_activity,
+    )
+
+def sync_sales_activity_by_code(
+    conn,
+    webhook_url,
+    db_activity_code,
+):
+    records = get_sales_activity_by_code(
+        conn,
+        db_activity_code,
+    )
+
+    if not records:
+        print(
+            f"No sales activity found: "
+            f"{db_activity_code}"
+        )
+        return
+
+    print(
+        f"Found {len(records)} sales activity "
+        f"for code {db_activity_code}"
+    )
+
+    _sync_records(
+        conn,
+        webhook_url,
+        records,
         table_name="sales_activities",
         code_field="db_activity_code",
         field_map=SALES_ACTIVITY_FIELD_MAP,
@@ -541,4 +633,42 @@ def sync_lead_signals(conn, webhook_url):
         code_field="source_record_id",
         field_map=LEAD_SIGNAL_FIELD_MAP,
         field_types=LEAD_SIGNAL_FIELD_TYPES,
+    )
+
+# ============================================================
+# Intelligence Runs
+# ============================================================
+def get_pending_intelligence_runs(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM intelligence_runs
+            WHERE
+                wecom_record_id IS NULL
+                OR sync_status IN ('pending', 'failed')
+                OR last_synced_at IS NULL
+            ORDER BY id
+            """
+        )
+
+        return cur.fetchall()
+
+
+def sync_intelligence_runs(
+    conn,
+    webhook_url,
+):
+    runs = get_pending_intelligence_runs(
+        conn
+    )
+
+    _sync_records(
+        conn,
+        webhook_url,
+        runs,
+        table_name="intelligence_runs",
+        code_field="id",
+        field_map=INTELLIGENCE_RUN_FIELD_MAP,
+        field_types=INTELLIGENCE_RUN_FIELD_TYPES,
     )

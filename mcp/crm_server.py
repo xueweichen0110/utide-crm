@@ -106,7 +106,75 @@ def normalize_opportunity(payload: dict) -> dict:
 
     return payload
 
+@mcp.tool()
+def crm_search_customers(
+    query: str,
+    limit: int = 10,
+) -> dict:
+    """
+    Search existing Utide CRM customers.
 
+    Use this before creating a customer to reduce duplicates.
+    """
+
+    session = requests.Session()
+    session.trust_env = False
+
+    try:
+        response = session.get(
+            "http://127.0.0.1:8000/api/customers/search",
+            params={
+                "q": query,
+                "limit": limit,
+            },
+            timeout=15,
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except requests.RequestException as exc:
+        return {
+            "status": "error",
+            "error_type": "network_error",
+            "message": str(exc),
+        }
+@mcp.tool()
+def crm_search_contacts(
+    query: str,
+    limit: int = 10,
+) -> dict:
+    """
+    Search existing Utide CRM contacts.
+
+    Search by contact name, email, phone, or customer name.
+    """
+
+    session = requests.Session()
+    session.trust_env = False
+
+    try:
+        response = session.get(
+            "http://127.0.0.1:8000/api/contacts/search",
+            params={
+                "q": query,
+                "limit": limit,
+            },
+            timeout=15,
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except requests.RequestException as exc:
+        return {
+            "status": "error",
+            "error_type": "network_error",
+            "message": str(exc),
+        }
+                
 @mcp.tool()
 def crm_sales_intake(payload_json: str) -> dict:
     """

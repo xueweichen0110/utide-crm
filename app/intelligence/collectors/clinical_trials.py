@@ -167,6 +167,15 @@ def extract_company_signals(
 
             "intervention_names":
                 intervention_names,
+
+            "signal_category":
+                "clinical",
+
+            "jurisdiction":
+                None,
+
+            "raw_data":
+                study,            
         }
 
         # Calculate signal score.
