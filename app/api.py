@@ -2,8 +2,11 @@ from datetime import date
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from app.agent.service import LocalAgentService
+from app.agent.ui import AGENT_HTML
 from app.db import get_connection
 
 
@@ -11,6 +14,31 @@ app = FastAPI(
     title="Utide CRM API",
     version="0.1.0"
 )
+
+local_agent = LocalAgentService()
+
+
+class AgentChatInput(BaseModel):
+    message: str = ""
+    confirmation_token: Optional[str] = None
+    actor_userid: Optional[str] = None
+
+
+@app.get("/agent", response_class=HTMLResponse)
+def local_agent_page():
+    return AGENT_HTML
+
+
+@app.post("/api/agent/chat")
+def local_agent_chat(data: AgentChatInput):
+    try:
+        return local_agent.handle(
+            data.message,
+            data.confirmation_token,
+            data.actor_userid,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 # ============================================================

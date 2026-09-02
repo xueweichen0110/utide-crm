@@ -1,6 +1,7 @@
 # Python virtual environment
 .venv/
 venv/
+node_modules/
 
 # Environment variables / secrets
 .env
@@ -27,3 +28,8 @@ __pycache__/
 # Temporary files
 *.tmp
 *.backup-*
+
+logs/
+data/apc_*.csv
+data/*checkpoint*.json
+data/wecom_email_signature.*

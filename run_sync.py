@@ -9,6 +9,7 @@ from app.sync_engine import (
     sync_sales_activities,
     sync_lead_signals,
     sync_intelligence_runs,
+    sync_lead_screening_results,
 )
 
 load_dotenv()
@@ -35,6 +36,10 @@ LEAD_SIGNALS_WEBHOOK_URL = os.getenv(
 
 INTELLIGENCE_RUNS_WEBHOOK_URL = os.getenv(
     "WECOM_INTELLIGENCE_RUNS_WEBHOOK_URL"
+)
+
+LEAD_SCREENING_RESULTS_WEBHOOK_URL = os.getenv(
+    "WECOM_LEAD_SCREENING_RESULTS_WEBHOOK_URL"
 )
 # def main():
 #     sync_customers()
@@ -75,7 +80,12 @@ def main():
         sync_intelligence_runs(
             conn,
             INTELLIGENCE_RUNS_WEBHOOK_URL,
-        )        
+        )
+
+        sync_lead_screening_results(
+            conn,
+            LEAD_SCREENING_RESULTS_WEBHOOK_URL,
+        )
 
 
 if __name__ == "__main__":

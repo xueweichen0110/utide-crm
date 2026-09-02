@@ -1,3 +1,10 @@
+import os
+from dotenv import load_dotenv
+
+
+load_dotenv()
+
+
 # LEAD_SIGNAL_FIELD_MAP = {
 #     "product_name": "fNqRgx",
 #     "company_name": "fSfoQl",
@@ -30,12 +37,14 @@
 # }
 
 LEAD_SIGNAL_FIELD_MAP = {
+    "market_intelligence_code": os.getenv(
+        "WECOM_LEAD_SIGNALS_MARKET_INTELLIGENCE_CODE_FIELD_ID"
+    ),
     "product_name": "fNqRgx",
     "company_name": "fSfoQl",
 
     "signal_category": "f2zOtw",
     "jurisdiction": "fetBx1",
-    "source_record_id": "faoj1C",
 
     "signal_source": "fmRIdh",
     "signal_type": "fKwkTM",
@@ -60,6 +69,7 @@ LEAD_SIGNAL_FIELD_MAP = {
 
 
 LEAD_SIGNAL_FIELD_TYPES = {
+    "market_intelligence_code": "text",
     "product_name": "text",
     "company_name": "text",
 

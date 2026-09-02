@@ -1,3 +1,5 @@
+import os
+
 from psycopg.rows import dict_row
 from datetime import date, datetime
 from app.mappings.intelligence_runs import (
@@ -10,6 +12,7 @@ from app.mappings.lead_signals import (
 )
 
 from app.wecom_client import (
+    find_smartsheet_records_by_text_field,
     send_add_record,
     send_update_record,
 )
@@ -34,6 +37,10 @@ from app.mappings.sales_activities import (
     SALES_ACTIVITY_FIELD_TYPES,
 )
 
+from app.mappings.lead_screening_results import (
+    LEAD_SCREENING_FIELD_MAP,
+    LEAD_SCREENING_FIELD_TYPES,
+)
 
 ALLOWED_SYNC_TABLES = {
     "customers",
@@ -42,6 +49,7 @@ ALLOWED_SYNC_TABLES = {
     "sales_activities",
     "lead_signals",
     "intelligence_runs",
+    "lead_screening_results",
 }
 
 
@@ -55,7 +63,27 @@ def build_wecom_values(record, field_map, field_types):
     values = {}
 
     for db_field, wecom_field_id in field_map.items():
+        if not wecom_field_id:
+            raise RuntimeError(
+                f"WeCom field ID is not configured for {db_field}."
+            )
+
         value = record.get(db_field)
+
+        if field_types.get(db_field) == "location":
+            latitude = record.get("company_latitude")
+            longitude = record.get("company_longitude")
+            title = record.get("company_address") or record.get("company_name")
+            value = (
+                {
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "source_type": 1,
+                    "title": title,
+                }
+                if latitude is not None and longitude is not None
+                else None
+            )
 
         if value is None:
             continue
@@ -80,6 +108,33 @@ def build_wecom_values(record, field_map, field_types):
                 }
             ]
 
+        elif field_type == "multiple_select":
+            if isinstance(value, (list, tuple, set)):
+                items = list(value)
+
+            elif isinstance(value, str):
+                cleaned = value.strip()
+
+                # Handle PostgreSQL array string:
+                # {Tirzepatide,Semaglutide,Sermorelin}
+                if cleaned.startswith("{") and cleaned.endswith("}"):
+                    cleaned = cleaned[1:-1]
+
+                items = [
+                    item.strip().strip('"')
+                    for item in cleaned.split(",")
+                    if item.strip()
+                ]
+
+            else:
+                items = [value]
+
+            values[wecom_field_id] = [
+                {"text": str(item).strip()}
+                for item in items
+                if item is not None and str(item).strip()
+            ]
+
         elif field_type == "number":
             values[wecom_field_id] = float(value)
 
@@ -102,11 +157,19 @@ def build_wecom_values(record, field_map, field_types):
             if phone_value:
                 values[wecom_field_id] = phone_value
 
+        elif field_type == "email":
+            values[wecom_field_id] = str(value).strip()
+
         elif field_type == "two_way_link_records":
+            record_ids = (
+                list(value)
+                if isinstance(value, (list, tuple, set))
+                else [value]
+            )
             values[wecom_field_id] = [
-                {
-                    "record_id": str(value),
-                }
+                {"record_id": str(record_id)}
+                for record_id in record_ids
+                if record_id is not None and str(record_id).strip()
             ]
 
         elif field_type == "user":
@@ -127,6 +190,16 @@ def build_wecom_values(record, field_map, field_types):
                 )
             else:
                 values[wecom_field_id] = bool(value)
+
+        elif field_type == "location":
+            values[wecom_field_id] = [
+                {
+                    "latitude": str(value["latitude"]),
+                    "longitude": str(value["longitude"]),
+                    "source_type": value.get("source_type", 1),
+                    "title": str(value.get("title") or ""),
+                }
+            ]
 
         # elif field_type == "date_time":
         #     if isinstance(value, datetime):
@@ -250,13 +323,6 @@ def _sync_records(
                 field_map,
                 field_types,
             )
-
-            if table_name == "lead_signals":
-                print(
-                    f"DEBUG {table_name} "
-                    f"{record.get(code_field)} values:",
-                    values
-                )
 
             existing_record_id = record.get("wecom_record_id")
 
@@ -624,16 +690,66 @@ def get_pending_lead_signals(conn):
 
 def sync_lead_signals(conn, webhook_url):
     signals = get_pending_lead_signals(conn)
+    print(f"Found {len(signals)} pending lead_signals")
+    lookup_config = {
+        "corp_id": os.getenv("WECOM_CORP_ID"),
+        "corp_secret": os.getenv("WECOM_SMARTSHEET_CORP_SECRET"),
+        "doc_id": os.getenv("WECOM_LEAD_SIGNALS_DOC_ID"),
+        "sheet_id": os.getenv("WECOM_LEAD_SIGNALS_SHEET_ID"),
+        "field_id": LEAD_SIGNAL_FIELD_MAP.get("market_intelligence_code"),
+    }
+    missing = [name for name, value in lookup_config.items() if not value]
+    if missing and any(not signal.get("wecom_record_id") for signal in signals):
+        raise RuntimeError(
+            "Lead signal idempotency lookup is not configured; missing: "
+            + ", ".join(missing)
+        )
 
-    _sync_records(
-        conn,
-        webhook_url,
-        signals,
-        table_name="lead_signals",
-        code_field="source_record_id",
-        field_map=LEAD_SIGNAL_FIELD_MAP,
-        field_types=LEAD_SIGNAL_FIELD_TYPES,
-    )
+    for signal in signals:
+        row_id = signal["id"]
+        code = signal.get("market_intelligence_code")
+        try:
+            if not code:
+                raise RuntimeError("market_intelligence_code is required")
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (code,))
+                cur.execute(
+                    "SELECT wecom_record_id FROM lead_signals WHERE id = %s FOR UPDATE",
+                    (row_id,),
+                )
+                current = cur.fetchone()
+            existing_record_id = current[0] if current else None
+            values = build_wecom_values(
+                signal, LEAD_SIGNAL_FIELD_MAP, LEAD_SIGNAL_FIELD_TYPES
+            )
+            if existing_record_id:
+                send_update_record(webhook_url, existing_record_id, values)
+                record_id = existing_record_id
+                action = "Updated"
+            else:
+                matches = find_smartsheet_records_by_text_field(
+                    expected_value=code, **lookup_config
+                )
+                if len(matches) > 1:
+                    raise RuntimeError(
+                        f"Duplicate WeCom market intelligence code {code}: "
+                        f"found {len(matches)} records ({', '.join(matches)}); "
+                        "creation skipped"
+                    )
+                if matches:
+                    record_id = matches[0]
+                    action = "Reused"
+                else:
+                    record_id = send_add_record(webhook_url, values)
+                    action = "Inserted"
+            mark_synced(conn, "lead_signals", row_id, record_id)
+            conn.commit()
+            print(f"{action} lead_signal {code} → {record_id}")
+        except Exception as exc:
+            conn.rollback()
+            mark_failed(conn, "lead_signals", row_id, exc)
+            conn.commit()
+            print(f"Failed lead_signal {code or row_id}: {exc}")
 
 # ============================================================
 # Intelligence Runs
@@ -671,4 +787,118 @@ def sync_intelligence_runs(
         code_field="id",
         field_map=INTELLIGENCE_RUN_FIELD_MAP,
         field_types=INTELLIGENCE_RUN_FIELD_TYPES,
+    )
+
+# ============================================================
+# Lead Screening Results
+# ============================================================
+
+def get_pending_lead_screening_results(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM lead_screening_results
+            WHERE
+                (
+                    wecom_record_id IS NULL
+                    OR sync_status IN ('pending', 'failed')
+                    OR last_synced_at IS NULL
+                    OR (
+                        updated_at IS NOT NULL
+                        AND updated_at > last_synced_at
+                    )
+                )
+            ORDER BY id
+            """
+        )
+
+        return cur.fetchall()
+
+
+def sync_lead_screening_results(conn, webhook_url):
+    records = get_pending_lead_screening_results(conn)
+
+    for record in records:
+        lead_signal_id = record.get("lead_signal_id")
+
+        if lead_signal_id:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT market_intelligence_code
+                    FROM lead_signals
+                    WHERE id = %s
+                    """,
+                    (lead_signal_id,),
+                )
+
+                row = cur.fetchone()
+
+                if row:
+                    record["market_intelligence_code"] = row[0]
+
+        company_name = record.get("company_name")
+        if company_name:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT DISTINCT wecom_record_id
+                    FROM lead_signals
+                    WHERE wecom_record_id IS NOT NULL
+                      AND REGEXP_REPLACE(
+                            LOWER(BTRIM(company_name)),
+                            '[^a-z0-9]+', '', 'g'
+                          ) = REGEXP_REPLACE(
+                            LOWER(BTRIM(%s)),
+                            '[^a-z0-9]+', '', 'g'
+                          )
+                    ORDER BY wecom_record_id
+                    """,
+                    (company_name,),
+                )
+                record["market_intelligence_record_ids"] = [
+                    row[0] for row in cur.fetchall()
+                ]
+
+    _sync_records(
+        conn,
+        webhook_url,
+        records,
+        table_name="lead_screening_results",
+        code_field="screening_id",
+        field_map=LEAD_SCREENING_FIELD_MAP,
+        field_types=LEAD_SCREENING_FIELD_TYPES,
+    )
+
+
+def sync_candidate_screening_results(conn, webhook_url):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM lead_screening_results
+            WHERE customer_candidate_id IS NOT NULL
+              AND (
+                    wecom_record_id IS NULL
+                    OR sync_status IN ('pending', 'failed')
+                    OR last_synced_at IS NULL
+                    OR (
+                        updated_at IS NOT NULL
+                        AND updated_at > last_synced_at
+                    )
+              )
+            ORDER BY id
+            """
+        )
+        records = cur.fetchall()
+
+    _sync_records(
+        conn,
+        webhook_url,
+        records,
+        table_name="lead_screening_results",
+        code_field="screening_id",
+        field_map=LEAD_SCREENING_FIELD_MAP,
+        field_types=LEAD_SCREENING_FIELD_TYPES,
     )
