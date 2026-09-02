@@ -409,7 +409,7 @@ def main():
     scheduler.add_job(
         intelligence_job,
         "cron",
-        hour="9,21",
+        hour="9,12,21",
         minute=0,
         id="intelligence_job",
         max_instances=1,
@@ -420,7 +420,7 @@ def main():
 
     logger.info(
         "Scheduler启动，每60秒执行一次同步任务，"
-        "每天09:00与21:00执行情报采集任务。"
+        "每天09:00,12:00,21:00执行情报采集任务。"
     )
 
 
