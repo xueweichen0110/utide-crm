@@ -12,10 +12,7 @@ import socket
 import subprocess
 import signal
 
-from dotenv import load_dotenv
-
 ROOT = Path(__file__).resolve().parent
-load_dotenv(ROOT / ".env")
 LOG_DIR = ROOT / "logs"
 LOG_DIR.mkdir(exist_ok=True)
 
@@ -23,7 +20,6 @@ STOP_FLAG = LOG_DIR / "stop.flag"
 
 FAST_PID = LOG_DIR / "fastapi.pid"
 SCHED_PID = LOG_DIR / "scheduler.pid"
-WECOM_BOT_PID = LOG_DIR / "wecom_bot.pid"
 
 WATCH_INTERVAL = 1
 
@@ -99,20 +95,6 @@ def start_scheduler():
     return p
 
 
-def start_wecom_bot():
-    if not os.getenv("WECOM_AI_BOT_ID") or not os.getenv("WECOM_AI_BOT_SECRET"):
-        return None
-    log = open(LOG_DIR / "wecom_bot.log", "a", encoding="utf-8")
-    p = subprocess.Popen(
-        ["node", "wecom-bot.mjs"],
-        cwd=ROOT,
-        stdout=log,
-        stderr=log,
-    )
-    save_pid(WECOM_BOT_PID, p.pid)
-    return p
-
-
 def snapshot():
     data = {}
     for f in ROOT.rglob("*.py"):
@@ -126,7 +108,6 @@ def main():
 
     fastapi = start_fastapi()
     scheduler = start_scheduler()
-    wecom_bot = start_wecom_bot()
 
     old = snapshot()
 
@@ -150,12 +131,8 @@ def main():
         if scheduler.poll() is not None:
             scheduler = start_scheduler()
 
-        if wecom_bot is not None and wecom_bot.poll() is not None:
-            wecom_bot = start_wecom_bot()
-
     kill_pid_file(FAST_PID)
     kill_pid_file(SCHED_PID)
-    kill_pid_file(WECOM_BOT_PID)
 
 
 if __name__ == "__main__":

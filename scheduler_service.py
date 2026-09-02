@@ -148,8 +148,6 @@ import time
 import logging
 import io
 import sys
-import json
-import os
 from datetime import datetime, timedelta
 from contextlib import redirect_stdout, redirect_stderr
 
@@ -162,8 +160,6 @@ LOG_DIR.mkdir(exist_ok=True)
 
 STOP_FLAG = LOG_DIR / "stop.flag"
 LOG_FILE = LOG_DIR / "scheduler.log"
-EMAIL_MONITOR_STATE = LOG_DIR / "email_monitor_state.json"
-BOT_NOTIFICATION_QUEUE = LOG_DIR / "wecom_bot_notifications.jsonl"
 
 
 class UTF8FileHandler(logging.Handler):
@@ -202,9 +198,12 @@ logger.addHandler(handler)
 
 def clean_old_logs():
     """
-    删除超过60分钟历史日志
+    日志清理与轮转
+
+    1. 删除超过2天的历史归档日志（scheduler.log.*）
+    2. 主日志 scheduler.log 超过10MB时轮转归档
     """
-    expire = datetime.now() - timedelta(minutes=60)
+    expire = datetime.now() - timedelta(days=2)
 
     for file in LOG_DIR.glob("scheduler.log.*"):
         try:
@@ -212,6 +211,15 @@ def clean_old_logs():
                 file.unlink()
         except Exception:
             pass
+
+    # 主日志超过10MB时归档，主文件下次写入自动重建
+    max_size = 10 * 1024 * 1024
+    try:
+        if LOG_FILE.exists() and LOG_FILE.stat().st_size > max_size:
+            backup = LOG_DIR / f"scheduler.log.{datetime.now():%Y%m%d_%H%M%S}"
+            LOG_FILE.rename(backup)
+    except Exception:
+        pass
 
 
 class UnicodeLoggerWriter(io.TextIOBase):
@@ -291,77 +299,97 @@ def sync_job():
         )
 
 
-def load_email_monitor_state():
+def _log_intelligence_summary():
+    """
+    记录情报保存位置与本次入库统计
+    """
     try:
-        return json.loads(EMAIL_MONITOR_STATE.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {}
+
+        from app.db import (
+            get_connection,
+            DB_CONFIG,
+        )
+
+        conn = get_connection()
+
+        try:
+
+            with conn.cursor() as cur:
+
+                cur.execute(
+                    "SELECT COUNT(*) FROM lead_signals"
+                )
+
+                total = cur.fetchone()[0]
+
+                cur.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM lead_signals
+                    WHERE created_at >= CURRENT_DATE
+                    """
+                )
+
+                today = cur.fetchone()[0]
+
+        finally:
+
+            conn.close()
+
+        logger.info(
+            f"情报保存位置：PostgreSQL "
+            f"{DB_CONFIG['host']}:{DB_CONFIG['port']}"
+            f"/{DB_CONFIG['dbname']} "
+            f"的 lead_signals 表。"
+        )
+
+        logger.info(
+            f"当前情报总量：{total} 条，今日新增：{today} 条。"
+        )
+
+    except Exception:
+
+        logger.warning(
+            "统计情报入库数量失败，不影响采集结果。"
+        )
 
 
-def save_email_monitor_state(summary):
-    EMAIL_MONITOR_STATE.write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+def intelligence_job():
+    """
+    每天09:00与21:00执行情报采集任务
+    调用 scripts/run_daily_intelligence.py
+    遍历16个监控产品，采集
+    ClinicalTrials.gov 与 openFDA 情报
+    """
+
+    logger.info(
+        "开始收集情报..."
     )
 
+    writer = UnicodeLoggerWriter()
 
-def admin_userids():
-    from app.db import get_connection
-
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT wecom_userid
-                FROM agent_users
-                WHERE role = 'admin' AND is_active IS TRUE
-                ORDER BY wecom_userid
-                """
-            )
-            return [row[0] for row in cur.fetchall()]
-
-
-def queue_bot_notification(message):
-    recipients = admin_userids()
-    if not recipients:
-        logger.warning("邮箱监控有变化，但没有启用的企微管理员可接收通知。")
-        return
-    item = {
-        "recipients": recipients,
-        "message": message,
-        "created_at": datetime.now().astimezone().isoformat(),
-    }
-    with open(BOT_NOTIFICATION_QUEUE, "a", encoding="utf-8") as queue:
-        queue.write(json.dumps(item, ensure_ascii=False) + "\n")
-
-
-def email_reply_monitor_job():
-    logger.info("开始执行企微邮箱回复监控...")
-    previous = load_email_monitor_state()
     try:
-        from scripts.monitor_wecom_email_replies import main as monitor_replies
 
-        summary = monitor_replies()
-        rate_changed = (
-            bool(previous)
-            and previous.get("reply_rate") != summary.get("reply_rate")
-        )
-        if summary["sent_matches"] or summary["reply_matches"] or rate_changed:
-            queue_bot_notification(
-                "企微邮箱监控更新\n"
-                f"新发送匹配：{summary['sent_matches']}\n"
-                f"新回复：{summary['reply_matches']}\n"
-                f"当前回复率：{summary['replied']}/{summary['sent']} "
-                f"({summary['reply_rate']}%)"
+        with redirect_stdout(writer), redirect_stderr(writer):
+
+            from scripts.run_daily_intelligence import (
+                main as run_intelligence,
             )
-        save_email_monitor_state(summary)
-        logger.info("企微邮箱回复监控完成。")
-    except Exception as exc:
-        logger.exception("企微邮箱回复监控失败。")
-        try:
-            queue_bot_notification(f"企微邮箱回复监控失败：{type(exc).__name__}: {exc}")
-        except Exception:
-            logger.exception("无法将邮箱监控失败通知加入企微队列。")
+
+            run_intelligence()
+
+
+        logger.info(
+            "情报收集完成。"
+        )
+
+        _log_intelligence_summary()
+
+    except Exception:
+
+        logger.exception(
+            "情报收集任务异常。"
+        )
 
 
 def main():
@@ -378,28 +406,21 @@ def main():
         replace_existing=True
     )
 
-    monitor_minutes = max(
-        5,
-        int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "60")),
-    )
     scheduler.add_job(
-        email_reply_monitor_job,
-        "interval",
-        minutes=monitor_minutes,
-        id="email_reply_monitor_job",
-        replace_existing=True,
-        next_run_time=datetime.now() + timedelta(seconds=10),
+        intelligence_job,
+        "cron",
+        hour="9,21",
+        minute=0,
+        id="intelligence_job",
         max_instances=1,
-        coalesce=True,
+        replace_existing=True
     )
 
     scheduler.start()
 
     logger.info(
-        "Scheduler启动，每60秒执行一次同步任务。"
-    )
-    logger.info(
-        f"企微邮箱回复监控已启用，每{monitor_minutes}分钟执行一次。"
+        "Scheduler启动，每60秒执行一次同步任务，"
+        "每天09:00与21:00执行情报采集任务。"
     )
 
 
@@ -430,3 +451,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
