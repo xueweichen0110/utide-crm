@@ -1,454 +1,321 @@
-# """
-# V7.2 Scheduler Service
-# Only scheduler_service.py changes:
-# - UTF-8 Chinese logs
-# - Windows safe log handling
-# - retry limit for log rotation errors
-# - capture sync output
-# - cleanup old logs
-# """
-#
-# from pathlib import Path
-# import time
-# import logging
-# import io
-# from datetime import datetime, timedelta
-# from contextlib import redirect_stdout, redirect_stderr
-# from apscheduler.schedulers.background import BackgroundScheduler
-#
-# ROOT = Path(__file__).resolve().parent
-# LOG_DIR = ROOT / "logs"
-# LOG_DIR.mkdir(exist_ok=True)
-#
-# STOP_FLAG = LOG_DIR / "stop.flag"
-# LOG_FILE = LOG_DIR / "scheduler.log"
-#
-# MAX_ROTATE_RETRY = 3
-# rotate_error_count = 0
-#
-#
-# class UTF8FileLogger(logging.Handler):
-#     def emit(self, record):
-#         try:
-#             with open(LOG_FILE, "a", encoding="utf-8-sig") as f:
-#                 f.write(self.format(record) + "\n")
-#         except Exception:
-#             pass
-#
-#
-# logger = logging.getLogger("scheduler")
-# logger.setLevel(logging.INFO)
-# logger.handlers.clear()
-# logger.propagate = False
-#
-# handler = UTF8FileLogger()
-# handler.setFormatter(
-#     logging.Formatter(
-#         "%(asctime)s [%(levelname)s] %(message)s",
-#         datefmt="%Y-%m-%d %H:%M:%S"
-#     )
-# )
-# logger.addHandler(handler)
-#
-#
-# def clean_old_logs():
-#     expire = datetime.now() - timedelta(minutes=60)
-#
-#     for file in LOG_DIR.glob("scheduler.log.*"):
-#         try:
-#             if datetime.fromtimestamp(file.stat().st_mtime) < expire:
-#                 file.unlink()
-#         except Exception:
-#             pass
-#
-#
-# class LogWriter(io.StringIO):
-#     def write(self, message):
-#         message = message.strip()
-#         if message:
-#             logger.info(message)
-#         return len(message)
-#
-#     def flush(self):
-#         pass
-#
-#
-# def sync_job():
-#     clean_old_logs()
-#
-#     logger.info("开始执行同步任务...")
-#
-#     writer = LogWriter()
-#
-#     try:
-#         with redirect_stdout(writer), redirect_stderr(writer):
-#             from run_sync import main
-#             main()
-#
-#         logger.info("同步任务完成。")
-#
-#     except Exception:
-#         logger.exception("同步任务异常。")
-#
-#
-# def main():
-#     clean_old_logs()
-#
-#     scheduler = BackgroundScheduler()
-#
-#     scheduler.add_job(
-#         sync_job,
-#         "interval",
-#         seconds=60,
-#         id="sync_job",
-#         replace_existing=True
-#     )
-#
-#     scheduler.start()
-#
-#     logger.info("Scheduler启动，每60秒执行一次同步任务。")
-#
-#     try:
-#         while True:
-#             if STOP_FLAG.exists():
-#                 logger.info("收到停止信号。")
-#                 break
-#             time.sleep(1)
-#
-#     finally:
-#         scheduler.shutdown(wait=True)
-#         logger.info("Scheduler已停止。")
-#
-#
-# if __name__ == "__main__":
-#     main()
+"""Local scheduler for CRM sync, market intelligence, and email monitoring."""
 
+from __future__ import annotations
 
-
-
-
-
-
-
-"""
-V7.3 Scheduler Service
-
-仅修改 scheduler_service.py
-
-修复：
-1. 中文日志乱码
-2. run_sync 输出乱码
-3. Windows GBK/UTF-8兼容
-4. 保留V7停止逻辑
-5. 保留60秒同步逻辑
-"""
-
-from pathlib import Path
-import time
-import logging
 import io
-import sys
+import json
+import logging
+import os
+import time
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
-from contextlib import redirect_stdout, redirect_stderr
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
-
 
 ROOT = Path(__file__).resolve().parent
 LOG_DIR = ROOT / "logs"
 LOG_DIR.mkdir(exist_ok=True)
-
 STOP_FLAG = LOG_DIR / "stop.flag"
 LOG_FILE = LOG_DIR / "scheduler.log"
+EMAIL_MONITOR_STATE = LOG_DIR / "email_monitor_state.json"
+BOT_NOTIFICATION_QUEUE = LOG_DIR / "wecom_bot_notifications.jsonl"
 
 
 class UTF8FileHandler(logging.Handler):
-    """
-    Windows安全日志写入
-    避免TimedRotatingFileHandler文件锁问题
-    """
+    """Open per write so log rotation also works on Windows."""
 
     def emit(self, record):
         try:
-            with open(
-                LOG_FILE,
-                "a",
-                encoding="utf-8-sig"
-            ) as f:
-                f.write(self.format(record) + "\n")
+            with open(LOG_FILE, "a", encoding="utf-8-sig") as log_file:
+                log_file.write(self.format(record) + "\n")
         except Exception:
-            pass
+            self.handleError(record)
 
 
 logger = logging.getLogger("scheduler")
 logger.setLevel(logging.INFO)
 logger.handlers.clear()
 logger.propagate = False
-
 handler = UTF8FileHandler()
 handler.setFormatter(
     logging.Formatter(
         "%(asctime)s [%(levelname)s] %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 )
-
 logger.addHandler(handler)
 
 
-def clean_old_logs():
-    """
-    日志清理与轮转
-
-    1. 删除超过2天的历史归档日志（scheduler.log.*）
-    2. 主日志 scheduler.log 超过10MB时轮转归档
-    """
-    expire = datetime.now() - timedelta(days=2)
-
-    for file in LOG_DIR.glob("scheduler.log.*"):
-        try:
-            if datetime.fromtimestamp(file.stat().st_mtime) < expire:
-                file.unlink()
-        except Exception:
-            pass
-
-    # 主日志超过10MB时归档，主文件下次写入自动重建
-    max_size = 10 * 1024 * 1024
-    try:
-        if LOG_FILE.exists() and LOG_FILE.stat().st_size > max_size:
-            backup = LOG_DIR / f"scheduler.log.{datetime.now():%Y%m%d_%H%M%S}"
-            LOG_FILE.rename(backup)
-    except Exception:
-        pass
-
-
 class UnicodeLoggerWriter(io.TextIOBase):
-    """
-    捕获同步任务print输出
-
-    自动处理：
-    UTF-8
-    GBK
-    Windows中文编码
-    """
+    """Send output from command-style jobs into the scheduler log."""
 
     def write(self, message):
-
         if not message:
             return 0
-
-        try:
-            text = str(message)
-
-            if text.strip():
-                logger.info(
-                    text.strip()
-                )
-
-        except Exception:
-
-            try:
-                text = message.encode(
-                    "gbk",
-                    errors="ignore"
-                ).decode(
-                    "utf-8",
-                    errors="ignore"
-                )
-
-                if text.strip():
-                    logger.info(text.strip())
-
-            except Exception:
-                pass
-
+        text = str(message).strip()
+        if text:
+            logger.info(text)
         return len(message)
-
 
     def flush(self):
         pass
 
 
-def sync_job():
-
-    clean_old_logs()
-
-    logger.info(
-        "开始执行同步任务..."
-    )
-
-    writer = UnicodeLoggerWriter()
-
+def clean_old_logs():
+    """Keep two days of archives and rotate the active log at 10 MB."""
+    expire = datetime.now() - timedelta(days=2)
+    for file in LOG_DIR.glob("scheduler.log.*"):
+        try:
+            if datetime.fromtimestamp(file.stat().st_mtime) < expire:
+                file.unlink()
+        except OSError:
+            logger.warning("无法清理历史日志：%s", file)
     try:
+        if LOG_FILE.exists() and LOG_FILE.stat().st_size > 10 * 1024 * 1024:
+            backup = LOG_DIR / f"scheduler.log.{datetime.now():%Y%m%d_%H%M%S}"
+            LOG_FILE.rename(backup)
+    except OSError:
+        logger.exception("Scheduler 日志轮转失败。")
 
+
+def sync_job():
+    clean_old_logs()
+    logger.info("开始执行 CRM 同步任务...")
+    writer = UnicodeLoggerWriter()
+    try:
         with redirect_stdout(writer), redirect_stderr(writer):
-
             from run_sync import main
 
             main()
-
-
-        logger.info(
-            "同步任务完成。"
-        )
-
+        logger.info("CRM 同步任务完成。")
     except Exception:
-
-        logger.exception(
-            "同步任务异常。"
-        )
+        logger.exception("CRM 同步任务异常。")
 
 
-def _log_intelligence_summary():
-    """
-    记录情报保存位置与本次入库统计
-    """
-    try:
+def _database_snapshot():
+    """Return read-only counters used to audit one intelligence run."""
+    from app.db import get_connection
 
-        from app.db import (
-            get_connection,
-            DB_CONFIG,
-        )
-
-        conn = get_connection()
-
-        try:
-
-            with conn.cursor() as cur:
-
-                cur.execute(
-                    "SELECT COUNT(*) FROM lead_signals"
-                )
-
-                total = cur.fetchone()[0]
-
-                cur.execute(
-                    """
-                    SELECT COUNT(*)
-                    FROM lead_signals
-                    WHERE created_at >= CURRENT_DATE
-                    """
-                )
-
-                today = cur.fetchone()[0]
-
-        finally:
-
-            conn.close()
-
-        logger.info(
-            f"情报保存位置：PostgreSQL "
-            f"{DB_CONFIG['host']}:{DB_CONFIG['port']}"
-            f"/{DB_CONFIG['dbname']} "
-            f"的 lead_signals 表。"
-        )
-
-        logger.info(
-            f"当前情报总量：{total} 条，今日新增：{today} 条。"
-        )
-
-    except Exception:
-
-        logger.warning(
-            "统计情报入库数量失败，不影响采集结果。"
-        )
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM lead_signals")
+            signals = cur.fetchone()[0]
+            cur.execute("SELECT COUNT(*) FROM intelligence_runs")
+            runs = cur.fetchone()[0]
+    return {"lead_signals": signals, "intelligence_runs": runs}
 
 
 def intelligence_job():
-    """
-    每天09:00与21:00执行情报采集任务
-    调用 scripts/run_daily_intelligence.py
-    遍历16个监控产品，采集
-    ClinicalTrials.gov 与 openFDA 情报
-    """
+    """Collect ClinicalTrials.gov and openFDA data for monitored products."""
+    clean_old_logs()
+    started_at = datetime.now().astimezone()
+    logger.info("开始自动采集市场情报，批次时间：%s。", started_at.isoformat())
+    writer = UnicodeLoggerWriter()
+    before = None
+    try:
+        before = _database_snapshot()
+    except Exception:
+        logger.exception("采集前数据库计数失败；采集仍将继续。")
+    try:
+        with redirect_stdout(writer), redirect_stderr(writer):
+            from scripts.run_daily_intelligence import main as run_intelligence
 
-    logger.info(
-        "开始收集情报..."
+            summary = run_intelligence()
+    except Exception:
+        logger.exception("市场情报自动采集异常。")
+        return
+    after = None
+    try:
+        after = _database_snapshot()
+    except Exception:
+        logger.exception("采集后数据库计数失败；不影响已保存的数据。")
+    elapsed = (datetime.now().astimezone() - started_at).total_seconds()
+    logger.info("市场情报自动采集完成，耗时 %.1f 秒，结果：%s。", elapsed, summary)
+    if before is not None and after is not None:
+        logger.info(
+            "数据库变化：lead_signals %+d（当前 %d），intelligence_runs %+d（当前 %d）。",
+            after["lead_signals"] - before["lead_signals"],
+            after["lead_signals"],
+            after["intelligence_runs"] - before["intelligence_runs"],
+            after["intelligence_runs"],
+        )
+
+
+def load_email_monitor_state():
+    try:
+        return json.loads(EMAIL_MONITOR_STATE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+
+
+def save_email_monitor_state(summary):
+    EMAIL_MONITOR_STATE.write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    writer = UnicodeLoggerWriter()
 
-    try:
+def admin_userids():
+    from app.db import get_connection
 
-        with redirect_stdout(writer), redirect_stderr(writer):
-
-            from scripts.run_daily_intelligence import (
-                main as run_intelligence,
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT wecom_userid FROM agent_users
+                WHERE role = 'admin' AND is_active IS TRUE
+                ORDER BY wecom_userid
+                """
             )
+            return [row[0] for row in cur.fetchall()]
 
-            run_intelligence()
+
+def queue_bot_notification(message, kind='business'):
+    recipients = admin_userids()
+    if kind == 'technical_error':
+        recipients = [userid for userid in recipients if userid == 'cxw']
+    if not recipients:
+        logger.warning("邮箱监控有变化，但没有启用的企微管理员可接收通知。")
+        return
+    item = {
+        "kind": kind,
+        "recipients": recipients,
+        "message": message,
+        "created_at": datetime.now().astimezone().isoformat(),
+    }
+    with open(BOT_NOTIFICATION_QUEUE, "a", encoding="utf-8") as queue:
+        queue.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
-        logger.info(
-            "情报收集完成。"
+def email_reply_monitor_job():
+    logger.info("开始执行企微邮箱回复监控...")
+    previous = load_email_monitor_state()
+    try:
+        from scripts.monitor_wecom_email_replies import main as monitor_replies
+
+        summary = monitor_replies()
+        rate_changed = bool(previous) and previous.get("reply_rate") != summary.get(
+            "reply_rate"
         )
+        if (summary["sent_matches"] or summary["reply_matches"] or rate_changed
+                or summary.get('auto_reply_matches') or summary.get('failure_matches')):
+            queue_bot_notification(
+                "企微邮箱监控更新\n"
+                f"新发送匹配：{summary['sent_matches']}\n"
+                f"新待复核回复：{summary['reply_matches']}\n"
+                f"自动回复：{summary.get('auto_reply_matches', 0)}；投递通知：{summary.get('failure_matches', 0)}\n"
+                f"人工确认回复率：{summary['replied']}/{summary.get('sent_without_known_bounce', summary['sent'])} "
+                f"({summary['reply_rate']}%)；分母为已发送且无已知退信客户，不代表确认送达。"
+            )
+        save_email_monitor_state(summary)
+        failure_state = EMAIL_MONITOR_STATE.with_suffix('.failure.json')
+        failure_state.unlink(missing_ok=True)
+        logger.info("企微邮箱回复监控完成。")
+    except Exception as exc:
+        logger.exception("企微邮箱回复监控失败。")
+        try:
+            notify_monitor_failure(exc)
+        except Exception:
+            logger.exception("无法将邮箱监控失败通知加入企微队列。")
 
-        _log_intelligence_summary()
 
-    except Exception:
+def notify_monitor_failure(exc):
+    import hashlib
+    failure_state = EMAIL_MONITOR_STATE.with_suffix('.failure.json')
+    message = f"企微邮箱回复监控失败：{type(exc).__name__}: {exc}"
+    fingerprint = hashlib.sha256(message.encode()).hexdigest()
+    try:
+        previous = json.loads(failure_state.read_text(encoding='utf-8'))
+    except (FileNotFoundError, json.JSONDecodeError):
+        previous = {}
+    if previous.get('fingerprint') == fingerprint:
+        return
+    queue_bot_notification(message, kind='technical_error')
+    temp = failure_state.with_suffix('.tmp')
+    temp.write_text(json.dumps({'fingerprint': fingerprint}), encoding='utf-8')
+    temp.replace(failure_state)
 
-        logger.exception(
-            "情报收集任务异常。"
-        )
+
+def _intelligence_hours():
+    raw_hours = os.getenv("MARKET_INTELLIGENCE_HOURS", "9,12,21")
+    try:
+        hours = sorted({int(value.strip()) for value in raw_hours.split(",")})
+    except ValueError as exc:
+        raise ValueError("MARKET_INTELLIGENCE_HOURS 必须是逗号分隔的小时") from exc
+    if not hours or any(hour < 0 or hour > 23 for hour in hours):
+        raise ValueError("MARKET_INTELLIGENCE_HOURS 必须在 0 到 23 之间")
+    return hours
 
 
-def main():
-
-    clean_old_logs()
-
-    scheduler = BackgroundScheduler()
-
+def build_scheduler():
+    timezone_name = os.getenv("SCHEDULER_TIMEZONE", "Asia/Shanghai")
+    timezone = ZoneInfo(timezone_name)
+    # These jobs redirect process-wide stdout and share the same database. A single
+    # worker prevents their output and transactions from overlapping.
+    scheduler = BackgroundScheduler(
+        timezone=timezone,
+        executors={"default": ThreadPoolExecutor(max_workers=1)},
+    )
+    sync_seconds = max(10, int(os.getenv("CRM_SYNC_INTERVAL_SECONDS", "900")))
     scheduler.add_job(
         sync_job,
         "interval",
-        seconds=60,
+        seconds=sync_seconds,
         id="sync_job",
-        replace_existing=True
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
     )
-
+    hours = _intelligence_hours()
     scheduler.add_job(
         intelligence_job,
         "cron",
-        hour="9,21",
+        hour=",".join(str(hour) for hour in hours),
         minute=0,
         id="intelligence_job",
+        replace_existing=True,
         max_instances=1,
-        replace_existing=True
+        coalesce=True,
+        misfire_grace_time=30 * 60,
     )
+    monitor_minutes = max(
+        5, int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "60"))
+    )
+    scheduler.add_job(
+        email_reply_monitor_job,
+        "interval",
+        minutes=monitor_minutes,
+        id="email_reply_monitor_job",
+        replace_existing=True,
+        next_run_time=datetime.now(timezone) + timedelta(seconds=10),
+        max_instances=1,
+        coalesce=True,
+    )
+    return scheduler, sync_seconds, hours, monitor_minutes, timezone_name
 
+
+def main():
+    clean_old_logs()
+    scheduler, sync_seconds, hours, monitor_minutes, timezone_name = build_scheduler()
     scheduler.start()
-
     logger.info(
-        "Scheduler启动，每60秒执行一次同步任务，"
-        "每天09:00与21:00执行情报采集任务。"
+        "Scheduler 启动：CRM sync 每 %d 秒；市场情报每天 %s；"
+        "邮箱监控每 %d 分钟；时区 %s。",
+        sync_seconds,
+        ",".join(f"{hour:02d}:00" for hour in hours),
+        monitor_minutes,
+        timezone_name,
     )
-
-
     try:
-
-        while True:
-
-            if STOP_FLAG.exists():
-
-                logger.info(
-                    "收到停止信号。"
-                )
-
-                break
-
+        while not STOP_FLAG.exists():
             time.sleep(1)
-
+        logger.info("收到停止信号。")
     finally:
-
-        scheduler.shutdown(
-            wait=True
-        )
-
-        logger.info(
-            "Scheduler已停止。"
-        )
+        scheduler.shutdown(wait=True)
+        logger.info("Scheduler 已停止。")
 
 
 if __name__ == "__main__":
     main()
-

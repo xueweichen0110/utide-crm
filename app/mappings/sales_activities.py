@@ -39,7 +39,6 @@
 SALES_ACTIVITY_FIELD_MAP = {
     "activity_date": "f7G1Ru",                      # 活动日期
     "ai_summary": "fchzgM",                         # 智能总结
-    "salesperson_userid": "fBG71M",                 # 销售人员
     "activity_type": "fGu66G",                      # 活动类型
     "customer_wecom_record_id": "fIAVBw",           # 客户
     "channel": "fTrcCz",                            # 渠道
@@ -76,7 +75,6 @@ SALES_ACTIVITY_FIELD_MAP = {
 SALES_ACTIVITY_FIELD_TYPES = {
     "activity_date": "date",
     "ai_summary": "text",
-    "salesperson_userid": "user",
     "activity_type": "single_select",
     "customer_wecom_record_id": "two_way_link_records",
     "channel": "single_select",

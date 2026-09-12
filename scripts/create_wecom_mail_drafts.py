@@ -31,6 +31,26 @@ def load_safe_drafts(conn, screening_ids):
             FROM lead_screening_results AS result
             WHERE result.screening_id = ANY(%s)
               AND result.ai_lead_tier IN ('S', 'A', 'B')
+              AND NOT result.do_not_contact
+              AND result.email_send_count = 0
+              AND result.contacted_at IS NULL
+              AND result.outbound_email_message_id IS NULL
+              AND result.email_delivery_status NOT IN ('bounced', 'delivered')
+              AND result.email_reply_status NOT IN ('failure_notice','human_reply','positive','negative')
+              AND result.crm_customer_record_id IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM customers AS existing
+                  WHERE REGEXP_REPLACE(LOWER(BTRIM(existing.customer_name)), '[^[:alnum:]]+', '', 'g')
+                      = REGEXP_REPLACE(LOWER(BTRIM(result.company_name)), '[^[:alnum:]]+', '', 'g')
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM lead_screening_results AS other
+                  WHERE (LOWER(BTRIM(other.contact_email)) = LOWER(BTRIM(result.contact_email))
+                    OR REGEXP_REPLACE(LOWER(BTRIM(other.company_name)), '[^[:alnum:]]+', '', 'g')
+                       = REGEXP_REPLACE(LOWER(BTRIM(result.company_name)), '[^[:alnum:]]+', '', 'g'))
+                    AND (other.do_not_contact OR other.contacted_at IS NOT NULL
+                         OR other.outbound_email_message_id IS NOT NULL OR other.email_send_count > 0)
+              )
               AND NULLIF(BTRIM(result.contact_email), '') IS NOT NULL
               AND NULLIF(BTRIM(result.ai_outreach_email_subject), '') IS NOT NULL
               AND NULLIF(BTRIM(result.ai_outreach_email_body), '') IS NOT NULL
@@ -50,6 +70,12 @@ def load_safe_drafts(conn, screening_ids):
 
 
 def load_signature():
+    actor = os.getenv('WECOM_MAIL_NAMED_ACCOUNT')
+    if actor:
+        from app.agent.mail_setup import signature_pair
+        signature = signature_pair(actor)
+        if signature:
+            return signature
     signature_dir = Path(os.getenv("WECOM_MAIL_SIGNATURE_DIR", "data"))
     plain_path = signature_dir / "wecom_email_signature.txt"
     html_path = signature_dir / "wecom_email_signature.html"
@@ -73,7 +99,7 @@ def body_as_html(body):
 
 
 def draft_exists(mailbox, folder, screening_id):
-    status, _ = mailbox.select(f'"{folder}"', readonly=False)
+    status, _ = mailbox.select(f'"{folder}"', readonly=True)
     if status != "OK":
         raise RuntimeError(f"Unable to open IMAP folder: {folder}")
     status, data = mailbox.search(None, "ALL")
@@ -109,6 +135,16 @@ def main():
         drafts = load_safe_drafts(conn, screening_ids)
 
     found_ids = {draft["screening_id"] for draft in drafts}
+    if os.getenv('WECOM_MAIL_NAMED_ACCOUNT'):
+        for draft in drafts:
+            if 'selah' in (draft.get('ai_outreach_email_body') or '').lower():
+                raise RuntimeError('邮件正文仍包含其他发件人身份（Selah），请先定制本人正文后再创建草稿。')
+    # Reject a batch containing multiple rows for the same company or address.
+    import re
+    company_keys = [re.sub(r'[^\w]', '', d['company_name'].casefold()) for d in drafts]
+    emails = [d['contact_email'].strip().lower() for d in drafts]
+    if len(set(company_keys)) != len(company_keys) or len(set(emails)) != len(emails):
+        raise RuntimeError('Duplicate company/email in draft batch; resolve before retrying.')
     missing = sorted(set(screening_ids) - found_ids)
     if missing:
         raise RuntimeError(

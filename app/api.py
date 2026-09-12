@@ -1,7 +1,9 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+import secrets
+from app.agent import mail_setup
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
@@ -16,12 +18,14 @@ app = FastAPI(
 )
 
 local_agent = LocalAgentService()
+mail_setup.bridge_key()  # Local authenticated bot transport, never displayed or logged.
 
 
 class AgentChatInput(BaseModel):
     message: str = ""
     confirmation_token: Optional[str] = None
     actor_userid: Optional[str] = None
+    chat_type: Optional[str] = None
 
 
 @app.get("/agent", response_class=HTMLResponse)
@@ -30,7 +34,28 @@ def local_agent_page():
 
 
 @app.post("/api/agent/chat")
-def local_agent_chat(data: AgentChatInput):
+def local_agent_chat(data: AgentChatInput, request: Request):
+    if data.actor_userid and data.chat_type == 'group' and any(w in data.message for w in ('参展商','名单')):
+        return {'type':'forbidden','message':'参展商名单及联系人结果请在机器人私聊中查看。'}
+    if data.message.strip() in {'配置我的邮箱', '设置我的邮件签名', '查看我的邮箱连接状态'}:
+        # Only trusted local bot transport can issue identity-bound invitations.
+        supplied = request.headers.get('x-utide-mail-setup-key', '')
+        if (not request.client or request.client.host not in ('127.0.0.1', '::1')
+                or not secrets.compare_digest(supplied, mail_setup.bridge_key())):
+            return {'type': 'forbidden', 'message': '请通过企微机器人私聊配置邮箱。'}
+        if data.chat_type != 'single':
+            return {'type': 'forbidden', 'message': '邮箱配置只能在机器人私聊中操作，请勿在群聊发送授权码。'}
+        try:
+            mail_setup.authorized(data.actor_userid)
+            if data.message.strip() == '查看我的邮箱连接状态':
+                config = mail_setup.saved_account(data.actor_userid)
+                return {'type': 'result', 'message': '已保存配置并通过过IMAP验证（非实时连接检测）。' if config else '尚未通过自助页面配置。'}
+            link = mail_setup.issue(data.actor_userid)
+            return {'type': 'result', 'message': f'请打开个人邮箱配置页面：{link}\n链接10分钟有效，仅本人使用，请勿转发。不要在聊天中发送授权码。'}
+        except ValueError as exc:
+            return {'type': 'error', 'message': str(exc)}
+    if any(word in data.message for word in ('授权码', '密码')):
+        return {'type': 'blocked', 'message': '请勿在聊天中提交密码或授权码，请私聊发送“配置我的邮箱”。'}
     try:
         return local_agent.handle(
             data.message,
@@ -44,6 +69,33 @@ def local_agent_chat(data: AgentChatInput):
 # ============================================================
 # Input Models
 # ============================================================
+
+@app.post('/api/agent/exhibitors/upload')
+async def exhibitor_upload(request: Request):
+    import base64
+    import json
+    from app.agent import exhibitors
+    if (not request.client or request.client.host not in ('127.0.0.1','::1')
+        or not secrets.compare_digest(request.headers.get('x-utide-mail-setup-key',''), mail_setup.bridge_key())):
+        raise HTTPException(403, '仅允许本机机器人上传')
+    content = b''
+    async for chunk in request.stream():
+        content += chunk
+        if len(content) > 12 * 1024 * 1024: raise HTTPException(413, '文件过大')
+    try:
+        data = json.loads(content)
+        actor = data.get('actor_userid')
+        user = local_agent.repository.get_user(actor)
+        if data.get('chat_type') != 'single' or not user or not user['is_active'] or user['role'] != 'admin':
+            raise HTTPException(403, '仅允许启用的管理员在私聊上传')
+        if data.get('preflight'):
+            return {'ok':True}
+        result = exhibitors.upload(actor, data['filename'], base64.b64decode(data['content'],validate=True))
+        return {'message':f"已接收{result['original']}条，精确去重后{result['count']}家。请发送“初筛参展商”或“筛选参展商并深挖联系人”。未调用AI、未录入CRM。"}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, '文件读取失败：请使用8MB以内含公司名称列的xlsx名单') from None
 
 class CustomerInput(BaseModel):
     customer_name: str

@@ -6,6 +6,17 @@ load_dotenv()
 
 
 OPTIONAL_LEAD_SCREENING_FIELDS = {
+    'outreach_segment': os.getenv('WECOM_LEAD_SCREENING_SEGMENT_FIELD_ID'),
+    'email_send_count': os.getenv('WECOM_LEAD_SCREENING_SEND_COUNT_FIELD_ID'),
+    'email_delivery_status': os.getenv('WECOM_LEAD_SCREENING_DELIVERY_STATUS_FIELD_ID'),
+    'email_reply_status': os.getenv('WECOM_LEAD_SCREENING_REPLY_STATUS_FIELD_ID'),
+    'last_email_sent_at': os.getenv('WECOM_LEAD_SCREENING_LAST_SENT_AT_FIELD_ID'),
+    'next_action': os.getenv('WECOM_LEAD_SCREENING_NEXT_ACTION_FIELD_ID'),
+    'next_followup_at': os.getenv('WECOM_LEAD_SCREENING_NEXT_FOLLOWUP_FIELD_ID'),
+    'outreach_owner_userid': os.getenv('WECOM_LEAD_SCREENING_OWNER_FIELD_ID'),
+    'do_not_contact': os.getenv('WECOM_LEAD_SCREENING_DO_NOT_CONTACT_FIELD_ID'),
+    'contact_source_url': os.getenv('WECOM_LEAD_SCREENING_CONTACT_SOURCE_FIELD_ID'),
+    'outreach_campaign': os.getenv('WECOM_LEAD_SCREENING_CAMPAIGN_FIELD_ID'),
     "ai_priority_score": os.getenv(
         "WECOM_LEAD_SCREENING_AI_PRIORITY_SCORE_FIELD_ID"
     ),
@@ -139,6 +150,17 @@ LEAD_SCREENING_FIELD_MAP = {
 
 
 LEAD_SCREENING_FIELD_TYPES = {
+    'outreach_segment': 'text',
+    'email_send_count': 'number',
+    'email_delivery_status': 'single_select',
+    'email_reply_status': 'single_select',
+    'last_email_sent_at': 'date_time',
+    'next_action': 'text',
+    'next_followup_at': 'date_time',
+    'outreach_owner_userid': 'user',
+    'do_not_contact': 'checkbox',
+    'contact_source_url': 'url',
+    'outreach_campaign': 'text',
     "market_intelligence_code": "text",
     "market_intelligence_record_ids": "two_way_link_records",
     "company_name": "text",
@@ -208,3 +230,8 @@ LEAD_SCREENING_FIELD_TYPES = {
     "ai_outreach_email_subject": "text",
     "ai_outreach_email_body": "text",
 }
+
+# FDA links are supplied only by the source-linking flow, never cleared by other syncs.
+LEAD_SCREENING_FIELD_MAP['fda_record_ids'] = os.getenv(
+    'WECOM_LEAD_SCREENING_FDA_LINK_FIELD_ID', 'f1e6un')
+LEAD_SCREENING_FIELD_TYPES['fda_record_ids'] = 'two_way_link_records'

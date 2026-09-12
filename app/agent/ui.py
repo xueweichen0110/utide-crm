@@ -35,9 +35,9 @@ AGENT_HTML = r"""<!doctype html>
   <form id="form"><input id="message" autocomplete="off" placeholder="例如：查看仪表盘和回复率"><button>发送</button></form>
 </main><script>
 const chat = document.querySelector('#chat'), chips = document.querySelector('#chips');
-const examples = ['查看仪表盘和回复率','列出前 10 家优先客户','筛选 10 家高优先级市场情报','监控企微邮箱回复'];
+const examples = ['查看外联概览','今日待跟进','查看退信客户','查看待复核回复','查看重复发送风险','监控企微邮箱回复'];
 function bubble(text, cls='agent') { const d=document.createElement('div'); d.className='msg '+cls; d.textContent=text; chat.appendChild(d); chat.scrollTop=chat.scrollHeight; return d; }
-function showTable(rows) { if(!rows?.length) return; const keys=Object.keys(rows[0]); const t=document.createElement('table'); t.innerHTML='<thead><tr>'+keys.map(k=>`<th>${k}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>`<td>${r[k]??''}</td>`).join('')+'</tr>').join('')+'</tbody>'; chat.appendChild(t); }
+function showTable(rows) { if(!rows?.length) return; const keys=Object.keys(rows[0]); const t=document.createElement('table'); const head=t.createTHead().insertRow(); keys.forEach(k=>{const cell=document.createElement('th');cell.textContent=k;head.appendChild(cell)}); const body=t.createTBody(); rows.forEach(r=>{const line=body.insertRow();keys.forEach(k=>{line.insertCell().textContent=r[k]??''})});chat.appendChild(t); }
 async function ask(message, token=null) {
   if(message) bubble(message,'user');
   const hold=bubble('正在处理…');

@@ -2,6 +2,10 @@ import AiBot, { generateReqId } from '@wecom/aibot-node-sdk';
 import 'dotenv/config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { deliverQueue } from './notification-delivery.mjs';
+const execFileAsync = promisify(execFile);
 
 const botId = process.env.WECOM_AI_BOT_ID;
 const secret = process.env.WECOM_AI_BOT_SECRET;
@@ -32,7 +36,9 @@ function formatReply(result) {
       const tier = row.ai_lead_tier ? ` · ${row.ai_lead_tier}` : '';
       const score = row.ai_priority_score != null ? ` · ${row.ai_priority_score}分` : '';
       const email = row.contact_email ? ` · ${row.contact_email}` : '';
-      return `- ${row.screening_id || ''} ${row.company_name || ''}${tier}${score}${email}`;
+      const action = row.next_action ? `\n  下一步：${row.next_action}` : '';
+      const due = row.next_followup_at ? `\n  跟进时间：${row.next_followup_at}` : '';
+      return `- ${row.screening_id || ''} ${row.company_name || ''}${tier}${score}${email}${action}${due}`;
     });
     content += `\n\n${rows.join('\n')}`;
   }
@@ -41,14 +47,22 @@ function formatReply(result) {
   return content;
 }
 
-async function callLocalAgent(message, confirmationToken = null, actorUserid = null) {
+async function callLocalAgent(message, confirmationToken = null, actorUserid = null, chatType = null) {
+  const headers = { 'content-type': 'application/json' };
+  if (['配置我的邮箱','设置我的邮件签名','查看我的邮箱连接状态'].includes(message.trim())) {
+    if (chatType !== 'single') return {message: '请通过机器人私聊配置邮箱，请勿在群聊发送授权码。'};
+    try {
+      headers['x-utide-mail-setup-key'] = await fs.readFile(path.resolve('.private/mail_setup/bridge.key'), 'utf8');
+    } catch { return {message: '邮箱配置服务尚未初始化，请联系管理员。'}; }
+  }
   const response = await fetch(agentUrl, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({
       message,
       confirmation_token: confirmationToken,
       actor_userid: actorUserid,
+      chat_type: chatType,
     }),
     signal: AbortSignal.timeout(30 * 60 * 1000),
   });
@@ -61,36 +75,22 @@ client.on('authenticated', () => console.log('WeCom AI bot authenticated.'));
 let drainingNotifications = false;
 async function drainNotifications() {
   if (drainingNotifications || !client.isConnected) return;
+  try { await fs.access(path.resolve('logs/notifications.paused')); return; }
+  catch (error) { if (error.code !== 'ENOENT') return; }
   drainingNotifications = true;
-  const processingFile = `${notificationQueue}.processing-${process.pid}`;
   try {
-    await fs.rename(notificationQueue, processingFile);
+    await deliverQueue(notificationQueue,
+      (userid, message) => client.sendMessage(userid, {
+        msgtype: 'markdown', markdown: { content: message },
+      }),
+      async () => {
+        const { stdout } = await execFileAsync(path.resolve('.venv/bin/python'),
+          ['scripts/notification_recipients.py'],
+          { env: { ...process.env, PYTHONPATH: '.', PYTHONDONTWRITEBYTECODE: '1' }, timeout: 15000 });
+        return JSON.parse(stdout);
+      });
   } catch (error) {
-    if (error.code !== 'ENOENT') console.error('Unable to claim notification queue:', error);
-    drainingNotifications = false;
-    return;
-  }
-  try {
-    const content = await fs.readFile(processingFile, 'utf8');
-    const items = content.split('\n').filter(Boolean).map((line) => JSON.parse(line));
-    for (const item of items) {
-      for (const userid of item.recipients || []) {
-        await client.sendMessage(userid, {
-          msgtype: 'markdown',
-          markdown: { content: item.message },
-        });
-      }
-    }
-    await fs.unlink(processingFile);
-  } catch (error) {
-    console.error('Unable to send queued WeCom notification:', error);
-    try {
-      const failed = await fs.readFile(processingFile, 'utf8');
-      await fs.appendFile(notificationQueue, failed, 'utf8');
-      await fs.unlink(processingFile);
-    } catch (restoreError) {
-      console.error('Unable to restore notification queue:', restoreError);
-    }
+    console.error('Notification delivery paused safely:', error.message);
   } finally {
     drainingNotifications = false;
   }
@@ -127,13 +127,42 @@ client.on('message.text', async (frame) => {
       pendingByUser.delete(key);
       result = { message: '已取消本次操作。' };
     } else {
-      result = await callLocalAgent(message, null, actorUserid);
+      result = await callLocalAgent(message, null, actorUserid, frame.body?.chattype);
       if (result.confirmation_token) pendingByUser.set(key, result.confirmation_token);
     }
     await client.replyStream(frame, streamId, formatReply(result), true);
   } catch (error) {
     console.error(error);
     await client.replyStream(frame, streamId, `处理失败：${error.message}`, true);
+  }
+});
+
+client.on('message.file', async (frame) => {
+  const streamId = generateReqId('exhibitors');
+  const body = frame.body || {};
+  if (body.chattype !== 'single') {
+    await client.replyStream(frame, streamId, '请通过机器人私聊发送参展商xlsx名单。', true);
+    return;
+  }
+  try {
+    const bridge = await fs.readFile(path.resolve('.private/mail_setup/bridge.key'), 'utf8');
+    const post = async data => {
+      const response = await fetch(new URL('/api/agent/exhibitors/upload', agentUrl), {
+        method:'POST', headers:{'content-type':'application/json','x-utide-mail-setup-key':bridge},
+        body:JSON.stringify({actor_userid:body.from?.userid,chat_type:body.chattype,...data}),
+        signal:AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error('上传被拒绝');
+      return response.json();
+    };
+    await post({preflight:true});
+    if (!body.file?.url || new URL(body.file.url).protocol !== 'https:') throw new Error('文件链接无效');
+    const {buffer, filename} = await client.downloadFile(body.file.url, body.file.aeskey);
+    if (buffer.length > 8*1024*1024) throw new Error('文件超过8MB');
+    const result = await post({filename:filename || 'exhibitors.xlsx',content:buffer.toString('base64')});
+    await client.replyStream(frame, streamId, result.message, true);
+  } catch {
+    await client.replyStream(frame, streamId, '名单接收失败。请确认管理员权限、xlsx格式和8MB限制；未调用AI或写入CRM。', true);
   }
 });
 

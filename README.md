@@ -88,6 +88,21 @@ PYTHONPATH=. .venv/bin/python run_dev.py
 WECOM_EMAIL_MONITOR_INTERVAL_MINUTES=60
 ```
 
+市场情报默认每天北京时间 09:00、12:00 和 21:00 自动采集 ClinicalTrials.gov 与
+openFDA 数据，并保存到 PostgreSQL。可以在 `.env` 中调整时区、采集小时和
+CRM 同步周期：
+
+```text
+SCHEDULER_TIMEZONE=Asia/Shanghai
+MARKET_INTELLIGENCE_HOURS=9,12,21
+CRM_SYNC_INTERVAL_SECONDS=900
+```
+
+修改后需要执行 `stop_dev.py` 再执行 `run_dev.py`。如果电脑在计划时间短暂休眠，
+30 分钟内恢复时会补跑一次；同一个市场情报任务不会并发重复运行。手工验证采集
+仍可执行 `PYTHONPATH=. .venv/bin/python scripts/run_daily_intelligence.py`，该命令
+会写入真实数据库，使用前请确认环境。
+
 企微入口采用默认拒绝权限策略。用户必须存在于 `agent_users` 表且处于启用
 状态，才能访问 CRM 功能。任何成员都可以发送 `我的userid` 查看自己的企微
 userid。所有企微命令写入 `agent_audit_log`，便于审计。

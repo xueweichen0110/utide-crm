@@ -25,8 +25,7 @@
 
 CONTACT_FIELD_MAP = {
     "customer_wecom_record_id": "f4DIKw",                         # 客户
-    "contact_name": "f7yddi",                    # 客户名称（用于自动关联）
-    "name": "fCtrYd",                             # 姓名
+    "contact_name": "fCtrYd",  # 姓名
     "position": "fFZr6P",                        # 职位
     "department": "fFZruD",                       # 部门
     "email": "fKcQEz",                            # 邮箱
@@ -43,13 +42,11 @@ CONTACT_FIELD_MAP = {
     "linked_orders": "f15ZEo",                    # 关联订单
     "opportunities": "f0mWmV",                       # 关联商机管理
     "sales_activities": "fXtTKh",                      # 关联销售活动
-    "salesperson_userid": "fTfvzO"               # 销售ID
 }
 
 CONTACT_FIELD_TYPES = {
     "customer_wecom_record_id": "two_way_link_records",
     "contact_name": "text",
-    "name": "text",
     "position": "text",
     "department": "text",
     "email": "url",
@@ -66,5 +63,4 @@ CONTACT_FIELD_TYPES = {
     "linked_orders": "two_way_link_records",
     "opportunities": "two_way_link_records",
     "sales_activities": "two_way_link_records",
-    "salesperson_userid": "user",
 }

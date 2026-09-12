@@ -1,6 +1,7 @@
 import os
 import requests
 from dotenv import load_dotenv
+import json
 
 load_dotenv()
 
@@ -144,3 +145,39 @@ def find_smartsheet_records_by_text_field(
         cursor = result.get("next_cursor") or result.get("cursor")
         if not cursor:
             raise RuntimeError("WeCom record query returned has_more without cursor")
+
+
+class WeComReadError(RuntimeError):
+    """Safe API diagnostic that never contains request URLs or credentials."""
+
+
+def list_smartsheet_records(*, corp_id, corp_secret, doc_id, sheet_id):
+    """Read all pages; never treat an API failure as an empty company list."""
+    token = _get_access_token(corp_id, corp_secret)
+    records, seen = [], set()
+    cursor = None
+    while True:
+        payload = {'docid': doc_id, 'sheet_id': sheet_id}
+        if cursor:
+            payload['cursor'] = cursor
+        response = requests.post(
+            f'{WECOM_API_BASE_URL}/wedoc/smartsheet/get_records',
+            params={'access_token': token}, json=payload,
+            timeout=WECOM_REQUEST_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        result = response.json()
+        if result.get('errcode') != 0:
+            code = result.get('errcode')
+            safe_code = code if isinstance(code, int) else 'unknown'
+            raise WeComReadError(f'WeCom get_records failed: errcode={safe_code}')
+        if not isinstance(result.get('records'), list):
+            raise WeComReadError('WeCom record query returned invalid records')
+        records.extend(result['records'])
+        if not result.get('has_more'):
+            if any(not r.get('record_id') or not isinstance(r.get('values'), dict) for r in records):
+                raise RuntimeError('Invalid sheet record')
+            return list({r['record_id']: r for r in records}.values())
+        cursor = result.get('next_cursor') or result.get('cursor')
+        if not cursor or cursor in seen:
+            raise RuntimeError('Invalid WeCom pagination cursor')
+        seen.add(cursor)

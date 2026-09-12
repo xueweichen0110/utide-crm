@@ -15,6 +15,13 @@ from app.intelligence.repository import (
 
 def main():
     conn = get_connection()
+    summary = {
+        "products": len(ALL_MONITORED_PRODUCTS),
+        "clinical_succeeded": 0,
+        "clinical_failed": 0,
+        "fda_succeeded": 0,
+        "fda_failed": 0,
+    }
 
     try:
         print("=" * 80)
@@ -41,8 +48,10 @@ def main():
                 )
 
                 print(clinical_result)
+                summary["clinical_succeeded"] += 1
 
             except Exception as exc:
+                summary["clinical_failed"] += 1
                 print(
                     "ClinicalTrials failed:",
                     str(exc),
@@ -61,8 +70,10 @@ def main():
                 )
 
                 print(fda_result)
+                summary["fda_succeeded"] += 1
 
             except Exception as exc:
+                summary["fda_failed"] += 1
                 print(
                     "FDA research failed:",
                     str(exc),
@@ -72,6 +83,8 @@ def main():
         print("=" * 80)
         print("DAILY INTELLIGENCE RUN FINISHED")
         print("=" * 80)
+        print("SUMMARY:", summary)
+        return summary
 
     finally:
         conn.close()

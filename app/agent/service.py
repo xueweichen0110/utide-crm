@@ -26,9 +26,55 @@ class PendingAction:
     args: dict[str, Any]
     description: str
     expires_at: datetime
+    actor_userid: str | None = None
 
 
 class AgentRepository:
+    def outreach_summary(self):
+        from app.agent.outreach import summary
+        with get_connection() as conn:
+            return summary(conn)
+
+    def followup_queue(self, queue):
+        filters = {
+            'due': "next_followup_at <= NOW() AND NOT do_not_contact AND email_reply_status = 'awaiting'",
+            'bounced': "email_delivery_status = 'bounced' OR email_reply_status = 'failure_notice'",
+            'review': "email_reply_status IN ('unreviewed','auto_reply')",
+            'blocked': "do_not_contact OR email_send_count > 1",
+        }
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute('''SELECT screening_id, company_name, ai_lead_tier,
+                    email_send_count, email_delivery_status, email_reply_status,
+                    next_action, next_followup_at, outreach_owner_userid
+                    FROM lead_screening_results WHERE ''' + filters[queue] + '''
+                    ORDER BY next_followup_at NULLS LAST, id LIMIT 30''')
+                return [dict(row) for row in cur.fetchall()]
+
+    def review_outreach(self, screening_id, status):
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                if status == 'blocked':
+                    cur.execute('''UPDATE lead_screening_results SET do_not_contact = TRUE,
+                        next_action = '已禁止触达', next_followup_at = NULL,
+                        sync_status = 'pending', updated_at = NOW() WHERE screening_id = %s''', (screening_id,))
+                elif status == 'bounced':
+                    cur.execute('''UPDATE lead_screening_results SET email_delivery_status = 'bounced',
+                        next_action = '更换并核验联系方式，禁止重发至原地址', next_followup_at = NULL,
+                        sync_status = 'pending', updated_at = NOW() WHERE screening_id = %s''', (screening_id,))
+                else:
+                    cur.execute('''UPDATE lead_screening_results SET email_reply_status = %s,
+                        outreach_status = 'replied', responded_at = COALESCE(responded_at, NOW()),
+                        response_sentiment = %s, qualified_response = %s,
+                        do_not_contact = CASE WHEN %s = 'negative' THEN TRUE ELSE do_not_contact END,
+                        next_followup_at = NULL, next_action = '人工跟进已确认回复',
+                        sync_status = 'pending', updated_at = NOW() WHERE screening_id = %s''',
+                        (status, {'positive': 'positive', 'negative': 'negative'}.get(status, 'neutral'),
+                         status == 'positive', status, screening_id))
+                changed = cur.rowcount
+            conn.commit()
+        return changed
+
     def get_user(self, wecom_userid: str) -> dict[str, Any] | None:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cur:
@@ -79,6 +125,12 @@ class AgentRepository:
         contacted = summary["contacted"] or 0
         replied = summary["replied"] or 0
         summary["reply_rate_pct"] = round(100 * replied / contacted, 1) if contacted else 0
+        # Legacy outreach_status may contain automatic replies. Use reviewed
+        # workbench states for the displayed reply rate after migration 013.
+        outreach = self.outreach_summary()
+        summary['contacted'] = outreach['sent']
+        summary['replied'] = outreach['replied']
+        summary['reply_rate_pct'] = outreach['reply_rate']
         return summary
 
     def priority_leads(self, limit: int = 10) -> list[dict[str, Any]]:
@@ -192,12 +244,75 @@ class LocalAgentService:
                     ),
                 }
 
+        # Sales must not access the AI pool. Owner-scoped original CRM access is
+        # a separate workflow; a filtered view alone is not an authorization check.
+        if user and user.get('role') != 'admin':
+            return {'type': 'forbidden', 'message': '当前外联工作台仅向管理员开放；销售端原CRM归属权限接通前不开放AI客户池。'}
+
         if confirmation_token:
-            result = self._confirm(confirmation_token)
+            result = self._confirm(confirmation_token, actor_userid)
             self._audit(actor_userid, "确认执行", result["type"])
             return result
 
         text = (message or "").strip()
+        if '参展商' in text or ('名单' in text and any(w in text for w in ('筛','联系人','联系方式'))):
+            from app.agent import exhibitors
+            owner = actor_userid or 'cxw'
+            if any(w in text for w in ('结果','进度')):
+                run = exhibitors.latest_run(owner)
+                if not run:
+                    return {'type':'result','message':'尚无参展商筛选任务，请先上传xlsx名单。'}
+                ordered = sorted(run['results'], key=lambda r: r.get('score',-1), reverse=True)
+                rows = []
+                for row in ordered[:10]:
+                    contacts = row.get('contacts') or []
+                    rows.append({'company_name':row['company_name'], 'ai_lead_tier':row.get('tier','未完成'),
+                        'ai_priority_score':row.get('score'), 'next_action':str(row.get('reason') or row.get('error',''))
+                        + '\n联系方式状态：' + row.get('contact_status','未调查')
+                        + ''.join('\n' + c['kind'] + ': ' + c['value'] + ' 来源：' + c['source_url'] for c in contacts)})
+                return {'type':'leads','message':f"任务状态：{run['status']}；已处理{len(run['results'])}条。以下为本批次前10条，联系方式待核验；未录入CRM、未发邮件。",'data':rows}
+            batch = exhibitors.latest_batch(owner)
+            if not batch:
+                return {'type':'result','message':'请在私聊发送参展商xlsx文件，再说“初筛参展商”或“筛选参展商并深挖联系人”。不会改为筛选数据库旧情报。'}
+            import json
+            total = len(json.loads(batch['rows']))
+            match = re.search(r'(\d+)\s*(?:家|条|个)', text)
+            limit = min(total, 500, max(1,int(match[1])) if match else (total if '全部' in text else 10))
+            deep = any(w in text for w in ('深挖','联系人','联系方式')) and '仅初筛' not in text
+            if deep and not self.search_client.configured:
+                return {'type':'error','message':'名单已保存，但阿里云搜索未配置，暂不能深挖联系人。请先配置ALIYUN_SEARCH_API_KEY；也可以先说“初筛参展商”。'}
+            return self._request_confirmation('exhibitors',
+                {'owner':owner,'batch_id':batch['id'],'limit':limit,'deep':deep},
+                f"将处理名单 {batch['name']} 的前{limit}/{total}家，按Utide画像初筛"
+                + ('并深挖S/A级的公开联系人' if deep else '，本轮不联网查联系人')
+                + '。调用模型可能产生费用；结果暂存待审核，不写CRM、不发邮件。', actor_userid)
+        queue = next((kind for keyword, kind in (
+            ('今日待跟进', 'due'), ('今天需要跟进', 'due'), ('退信客户', 'bounced'),
+            ('待复核回复', 'review'), ('自动回复', 'review'), ('重复发送风险', 'blocked')
+            ) if keyword in text), None)
+        if queue:
+            rows = self.repository.followup_queue(queue)
+            self._audit(actor_userid, text, 'leads')
+            return {'type': 'leads', 'message': f'找到 {len(rows)} 条待办（最多30条）。', 'data': rows}
+        if '外联概览' in text:
+            data = self.repository.outreach_summary()
+            self._audit(actor_userid, text, 'dashboard')
+            return {'type': 'dashboard', 'data': data, 'message': (
+                f"独立客户 {data['accounts']}；发送次数 {data['attempts']}；"
+                f"已发送客户 {data['sent']}；已确认退信 {data['bounced']}；"
+                f"人工确认回复 {data['replied']}；有效回复 {data['qualified']}；"
+                f"自动回复 {data['auto_reply']}；待复核 {data['needs_review']}；"
+                f"今日待跟进 {data['due']}；回复率 {data['reply_rate']}%。"
+                '分母为已发送且无已知退信的客户，不代表确认送达；无分母时显示None。')}
+        review = re.fullmatch(r'(确认退信|确认人工回复|确认有效回复|确认负面回复|禁止触达)\s+(LS-\d{6})', text)
+        if review:
+            status = {'确认退信': 'bounced', '确认人工回复': 'human_reply',
+                      '确认有效回复': 'positive', '确认负面回复': 'negative', '禁止触达': 'blocked'}[review[1]]
+            result = self._request_confirmation('review_outreach',
+                {'screening_id': review[2], 'status': status},
+                f'将为 {review[2]} {review[1]}；更新数据库并标记待同步，不发送邮件。', actor_userid)
+            self._audit(actor_userid, text, result['type'])
+            return result
         if not text:
             result = self._help("请输入你希望智能体执行的任务。")
             self._audit(actor_userid, text, result["type"])
@@ -248,6 +363,7 @@ class LocalAgentService:
                 "monitor",
                 {},
                 "只读扫描企微邮箱邮件头，并更新匹配到的发送/回复状态。",
+                actor_userid,
             )
             self._audit(actor_userid, text, result["type"])
             return result
@@ -297,6 +413,7 @@ class LocalAgentService:
                 "drafts",
                 {"ids": ids},
                 f"将为目标客户 {target_name} 在企微邮箱创建带签名草稿。",
+                actor_userid,
             )
             self._audit(actor_userid, text, result["type"])
             return result
@@ -309,6 +426,7 @@ class LocalAgentService:
                 "screen",
                 {"top": top, "priority": priority},
                 f"将调用 AI 筛选最多 {top} 家去重后的客户，最低情报优先级为 {priority}，并同步企微。",
+                actor_userid,
             )
             self._audit(actor_userid, text, result["type"])
             return result
@@ -328,13 +446,14 @@ class LocalAgentService:
         if actor_userid:
             self.repository.audit(actor_userid, command, result_type)
 
-    def _request_confirmation(self, kind: str, args: dict[str, Any], description: str) -> dict[str, Any]:
+    def _request_confirmation(self, kind: str, args: dict[str, Any], description: str, actor_userid=None) -> dict[str, Any]:
         token = secrets.token_urlsafe(18)
         self.pending[token] = PendingAction(
             kind=kind,
             args=args,
             description=description,
             expires_at=datetime.now(timezone.utc) + CONFIRMATION_TTL,
+            actor_userid=actor_userid,
         )
         return {
             "type": "confirmation",
@@ -343,12 +462,32 @@ class LocalAgentService:
             "expires_in_minutes": 10,
         }
 
-    def _confirm(self, token: str) -> dict[str, Any]:
-        action = self.pending.pop(token, None)
+    def _confirm(self, token: str, actor_userid=None) -> dict[str, Any]:
+        action = self.pending.get(token)
+        if action and action.actor_userid != actor_userid:
+            return {'type': 'forbidden', 'message': '只能由发起操作的用户确认。'}
+        self.pending.pop(token, None)
         if not action or action.expires_at < datetime.now(timezone.utc):
             return {"type": "error", "message": "确认已失效，请重新发出指令。"}
 
-        if action.kind == "monitor":
+        if action.kind == 'exhibitors':
+            from app.agent.exhibitors import start
+            try:
+                run, count = start(**action.args)
+                return {'type':'result','message':f'已提交{count}家参展商筛选，任务{run[:8]}。请发送“查看参展商进度”或“查看参展商结果”。'}
+            except (ValueError, RuntimeError) as exc:
+                return {'type':'error','message':str(exc)}
+        if action.kind == 'review_outreach':
+            changed = self.repository.review_outreach(**action.args)
+            return {'type': 'result' if changed else 'error',
+                    'message': '已更新，等待下一次企微同步。' if changed else '未找到该线索编号。'}
+        if action.kind in {'monitor', 'drafts'} and action.actor_userid not in (None, 'cxw'):
+            args = ['scripts/run_user_mail.py', '--user', action.actor_userid,
+                    '--action', action.kind]
+            if action.kind == 'drafts':
+                args += ['--ids', ','.join(action.args['ids'])]
+            result = self.command_runner(args, 300)
+        elif action.kind == "monitor":
             result = self.command_runner(["scripts/monitor_wecom_email_replies.py"], 180)
         elif action.kind == "drafts":
             result = self.command_runner(
@@ -388,10 +527,11 @@ class LocalAgentService:
         return {
             "type": "dashboard",
             "message": (
-                f"已筛选 {data['total']} 家；S/A/B 分别为 "
+                f"已筛选 {data['total']} 条记录；S/A/B 分别为 "
                 f"{data['tier_s']}/{data['tier_a']}/{data['tier_b']}；"
                 f"已触达 {data['contacted']} 家，回复 {data['replied']} 家，"
-                f"回复率 {data['reply_rate_pct']}%；已人工审阅 {data['reviewed']} 家。"
+                f"人工确认回复率 {data['reply_rate_pct']}%；已人工审阅 {data['reviewed']} 条。"
+                '回复率分母为已发送且无已知退信客户；无分母时为None。'
             ),
             "data": data,
         }
@@ -407,6 +547,15 @@ class LocalAgentService:
     @staticmethod
     def _help(prefix: str | None = None) -> dict[str, Any]:
         examples = [
+            '私聊上传参展商xlsx，再说“初筛参展商”',
+            '筛选全部参展商并深挖联系人',
+            '查看参展商结果',
+            "查看外联概览",
+            "今日待跟进",
+            "查看退信客户",
+            "查看待复核回复",
+            "查看重复发送风险",
+            "确认有效回复 LS-xxxxxx（替换为实际编号）",
             "查看仪表盘和回复率",
             "列出前 10 家优先客户",
             "筛选 10 家高优先级市场情报",

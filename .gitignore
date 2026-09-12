@@ -5,6 +5,8 @@ node_modules/
 
 # Environment variables / secrets
 .env
+.private/
+data/mail_signatures/
 
 # Python cache
 __pycache__/
@@ -33,3 +35,30 @@ logs/
 data/apc_*.csv
 data/*checkpoint*.json
 data/wecom_email_signature.*
+
+# Local secrets / environment backups
+.env
+.env.*
+!.env.example
+.env.save
+
+# Python environments
+.venv/
+venv/
+.venv_py39_backup/
+
+# Node dependencies
+node_modules/
+
+# Local backups
+*.bak
+
+# Runtime / local data
+data/
+*.log
+
+# Local test exports
+fda_503b_test.csv
+
+# macOS
+.DS_Store

@@ -10,6 +10,7 @@ from app.sync_engine import (
     sync_lead_signals,
     sync_intelligence_runs,
     sync_lead_screening_results,
+    sync_fda_503b_facilities,
 )
 
 load_dotenv()
@@ -41,11 +42,11 @@ INTELLIGENCE_RUNS_WEBHOOK_URL = os.getenv(
 LEAD_SCREENING_RESULTS_WEBHOOK_URL = os.getenv(
     "WECOM_LEAD_SCREENING_RESULTS_WEBHOOK_URL"
 )
-# def main():
-#     sync_customers()
-#     sync_contacts()
-#     sync_opportunities()
-#     sync_sales_activities()
+
+FDA_503B_WEBHOOK_URL = os.getenv(
+    "WECOM_FDA_503B_WEBHOOK_URL"
+)
+
 
 def main():
     with get_connection() as conn:
@@ -85,6 +86,11 @@ def main():
         sync_lead_screening_results(
             conn,
             LEAD_SCREENING_RESULTS_WEBHOOK_URL,
+        )
+
+        sync_fda_503b_facilities(
+            conn,
+            FDA_503B_WEBHOOK_URL,
         )
 
 

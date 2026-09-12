@@ -36,6 +36,7 @@ def main():
     for name in [
         "fastapi.pid",
         "scheduler.pid",
+        "wecom_bot.pid",
         "supervisor.pid"
     ]:
         try:

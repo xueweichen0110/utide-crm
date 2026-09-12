@@ -11,6 +11,21 @@ from app.mappings.lead_signals import (
     LEAD_SIGNAL_FIELD_TYPES,
 )
 
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+
+    return value.strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "y",
+        "on",
+    }
+
+
 from app.wecom_client import (
     find_smartsheet_records_by_text_field,
     send_add_record,
@@ -42,6 +57,11 @@ from app.mappings.lead_screening_results import (
     LEAD_SCREENING_FIELD_TYPES,
 )
 
+from app.mappings.fda_503b_facilities import (
+    FDA_503B_FIELD_MAP,
+    FDA_503B_FIELD_TYPES,
+)
+
 ALLOWED_SYNC_TABLES = {
     "customers",
     "contacts",
@@ -50,6 +70,7 @@ ALLOWED_SYNC_TABLES = {
     "lead_signals",
     "intelligence_runs",
     "lead_screening_results",
+    "fda_503b_facilities",
 }
 
 
@@ -107,6 +128,11 @@ def build_wecom_values(record, field_map, field_types):
                     "text": str(value),
                 }
             ]
+        # elif field_type == "single_select":
+        #     # 单选字段传单个对象，不是数组
+        #     values[wecom_field_id] = {
+        #         "text": str(value),
+        #     }
 
         elif field_type == "multiple_select":
             if isinstance(value, (list, tuple, set)):
@@ -698,8 +724,17 @@ def sync_lead_signals(conn, webhook_url):
         "sheet_id": os.getenv("WECOM_LEAD_SIGNALS_SHEET_ID"),
         "field_id": LEAD_SIGNAL_FIELD_MAP.get("market_intelligence_code"),
     }
+    lookup_enabled = _env_bool(
+        "WECOM_LEAD_SIGNALS_LOOKUP_ENABLED",
+        default=True,
+    )
+
     missing = [name for name, value in lookup_config.items() if not value]
-    if missing and any(not signal.get("wecom_record_id") for signal in signals):
+    if (
+        lookup_enabled
+        and missing
+        and any(not signal.get("wecom_record_id") for signal in signals)
+    ):
         raise RuntimeError(
             "Lead signal idempotency lookup is not configured; missing: "
             + ", ".join(missing)
@@ -727,21 +762,28 @@ def sync_lead_signals(conn, webhook_url):
                 record_id = existing_record_id
                 action = "Updated"
             else:
-                matches = find_smartsheet_records_by_text_field(
-                    expected_value=code, **lookup_config
-                )
-                if len(matches) > 1:
-                    raise RuntimeError(
-                        f"Duplicate WeCom market intelligence code {code}: "
-                        f"found {len(matches)} records ({', '.join(matches)}); "
-                        "creation skipped"
+                if lookup_enabled:
+                    matches = find_smartsheet_records_by_text_field(
+                        expected_value=code, **lookup_config
                     )
-                if matches:
-                    record_id = matches[0]
-                    action = "Reused"
+                    if len(matches) > 1:
+                        raise RuntimeError(
+                            f"Duplicate WeCom market intelligence code {code}: "
+                            f"found {len(matches)} records ({', '.join(matches)}); "
+                            "creation skipped"
+                        )
+                    if matches:
+                        record_id = matches[0]
+                        action = "Reused"
+                    else:
+                        record_id = send_add_record(webhook_url, values)
+                        action = "Inserted"
                 else:
+                    # Temporary mode before WeCom API trusted-IP registration.
+                    # Intentionally skip lookup API and create directly via webhook.
+                    # Do NOT use API failure as a fallback condition.
                     record_id = send_add_record(webhook_url, values)
-                    action = "Inserted"
+                    action = "Inserted (lookup disabled)"
             mark_synced(conn, "lead_signals", row_id, record_id)
             conn.commit()
             print(f"{action} lead_signal {code} → {record_id}")
@@ -816,8 +858,11 @@ def get_pending_lead_screening_results(conn):
         return cur.fetchall()
 
 
-def sync_lead_screening_results(conn, webhook_url):
+def sync_lead_screening_results(conn, webhook_url, record_ids=None):
     records = get_pending_lead_screening_results(conn)
+    if record_ids is not None:
+        selected_ids = set(record_ids)
+        records = [record for record in records if record["id"] in selected_ids]
 
     for record in records:
         lead_signal_id = record.get("lead_signal_id")
@@ -902,3 +947,46 @@ def sync_candidate_screening_results(conn, webhook_url):
         field_map=LEAD_SCREENING_FIELD_MAP,
         field_types=LEAD_SCREENING_FIELD_TYPES,
     )
+
+# ============================================================
+# FDA 503B Facilities
+# ============================================================
+
+def get_pending_fda_503b_facilities(conn):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT *
+            FROM fda_503b_facilities
+            WHERE
+                wecom_record_id IS NULL
+                OR sync_status IN ('pending', 'failed')
+                OR last_synced_at IS NULL
+                OR (
+                    updated_at IS NOT NULL
+                    AND last_synced_at IS NOT NULL
+                    AND updated_at > last_synced_at
+                )
+            ORDER BY id
+            """
+        )
+        return cur.fetchall()
+
+
+def sync_fda_503b_facilities(conn, webhook_url):
+    facilities = get_pending_fda_503b_facilities(conn)
+
+    _sync_records(
+        conn,
+        webhook_url,
+        facilities,
+        table_name="fda_503b_facilities",
+        code_field="facility_name",
+        field_map=FDA_503B_FIELD_MAP,
+        field_types=FDA_503B_FIELD_TYPES,
+    )
+
+def sync_fda_503b_leads(conn, *, config, limit=1, facility_id=None, apply=False):
+    """Preview or link FDA sources without running AI scoring or outreach."""
+    from app.fda_lead_linking import run
+    return run(conn, config=config, limit=limit, facility_id=facility_id, apply=apply)
