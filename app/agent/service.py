@@ -6,6 +6,7 @@ import re
 import secrets
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Callable
 
@@ -13,6 +14,8 @@ import requests
 from psycopg.rows import dict_row
 
 from app.db import get_connection
+from app.access_control import load_principal
+from fastapi import HTTPException
 from app.search.aliyun import AliyunWebSearch, SearchNotConfigured
 
 
@@ -51,9 +54,14 @@ class AgentRepository:
                     ORDER BY next_followup_at NULLS LAST, id LIMIT 30''')
                 return [dict(row) for row in cur.fetchall()]
 
-    def review_outreach(self, screening_id, status):
+    def review_outreach(self, screening_id, status, principal):
         with get_connection() as conn:
             with conn.cursor() as cur:
+                cur.execute('SELECT outreach_owner_userid FROM lead_screening_results WHERE screening_id=%s FOR UPDATE', (screening_id,))
+                target = cur.fetchone()
+                if target is None:
+                    raise HTTPException(404, '未找到可操作客户')
+                principal.require('ai_crm', 'write', target[0])
                 if status == 'blocked':
                     cur.execute('''UPDATE lead_screening_results SET do_not_contact = TRUE,
                         next_action = '已禁止触达', next_followup_at = NULL,
@@ -218,36 +226,28 @@ class LocalAgentService:
         self.command_runner = command_runner or run_project_command
         self.search_client = search_client or AliyunWebSearch()
         self.pending: dict[str, PendingAction] = {}
+        self.pending_lock = threading.Lock()
 
-    def handle(
+    def handle(self, message, confirmation_token=None, actor_userid=None):
+        try:
+            return self._handle(message, confirmation_token, actor_userid)
+        except (HTTPException, ValueError):
+            self._audit(actor_userid, 'authorization', 'forbidden')
+            return {'type':'forbidden','message':'账号、资源或邮箱权限不足。'}
+
+    def _handle(
         self,
         message: str,
         confirmation_token: str | None = None,
         actor_userid: str | None = None,
     ) -> dict[str, Any]:
-        # The localhost page has no remote identity and remains a Mac-owner console.
-        # Every WeCom request includes actor_userid and is denied unless configured.
-        if actor_userid and (message or "").strip().lower() in {
-            "我的userid", "我的 userid", "userid", "user id"
-        }:
-            return {"type": "identity", "message": f"你的企微 userid：{actor_userid}"}
-
-        user = None
-        if actor_userid:
-            user = self.repository.get_user(actor_userid)
-            if not user or not user.get("is_active"):
-                return {
-                    "type": "forbidden",
-                    "message": (
-                        f"你的企微 userid 是 {actor_userid}。当前账号尚未获得 CRM 机器人权限，"
-                        "请联系管理员配置角色。"
-                    ),
-                }
-
-        # Sales must not access the AI pool. Owner-scoped original CRM access is
-        # a separate workflow; a filtered view alone is not an authorization check.
-        if user and user.get('role') != 'admin':
-            return {'type': 'forbidden', 'message': '当前外联工作台仅向管理员开放；销售端原CRM归属权限接通前不开放AI客户池。'}
+        try:
+            principal = load_principal(actor_userid)
+            if (message or '').strip().lower() in {'我的userid','我的 userid','userid','user id'}:
+                return {'type':'identity','message':f'你的企微 userid：{principal.userid}'}
+        except (HTTPException, ValueError):
+            self._audit(actor_userid, 'authorization', 'forbidden')
+            return {'type':'forbidden','message':'账号、资源或邮箱权限不足。'}
 
         if confirmation_token:
             result = self._confirm(confirmation_token, actor_userid)
@@ -256,8 +256,9 @@ class LocalAgentService:
 
         text = (message or "").strip()
         if '参展商' in text or ('名单' in text and any(w in text for w in ('筛','联系人','联系方式'))):
+            principal.require('ai_crm', 'read', principal.userid)
             from app.agent import exhibitors
-            owner = actor_userid or 'cxw'
+            owner = actor_userid
             if any(w in text for w in ('结果','进度')):
                 run = exhibitors.latest_run(owner)
                 if not run:
@@ -291,10 +292,12 @@ class LocalAgentService:
             ('待复核回复', 'review'), ('自动回复', 'review'), ('重复发送风险', 'blocked')
             ) if keyword in text), None)
         if queue:
+            principal.require('ai_crm','read')
             rows = self.repository.followup_queue(queue)
             self._audit(actor_userid, text, 'leads')
             return {'type': 'leads', 'message': f'找到 {len(rows)} 条待办（最多30条）。', 'data': rows}
         if '外联概览' in text:
+            principal.require('ai_crm','read')
             data = self.repository.outreach_summary()
             self._audit(actor_userid, text, 'dashboard')
             return {'type': 'dashboard', 'data': data, 'message': (
@@ -335,11 +338,13 @@ class LocalAgentService:
             return result
 
         if any(word in text for word in ("概览", "仪表盘", "回复率", "统计")):
+            principal.require('ai_crm','read')
             result = self._dashboard()
             self._audit(actor_userid, text, result["type"])
             return result
 
         if text.startswith(("搜索", "查找", "联网搜索")):
+            principal.require('intelligence','read')
             query = re.sub(r"^(?:联网搜索|搜索|查找)\s*", "", text).strip()
             if not query:
                 result = {"type": "error", "message": "请提供搜索内容。"}
@@ -369,6 +374,7 @@ class LocalAgentService:
             return result
 
         if "草稿" in text:
+            self._authorize_action(principal, "drafts")
             ids = sorted(set(re.findall(r"LS-\d{6}", text.upper())))
             if not ids:
                 company_query = self._extract_company_for_draft(text)
@@ -434,6 +440,7 @@ class LocalAgentService:
         if any(word in text for word in ("客户", "线索", "优先级")):
             count_match = re.search(r"(\d+)\s*(?:家|条|个)?", text)
             limit = min(max(int(count_match.group(1)) if count_match else 10, 1), 50)
+            principal.require('ai_crm','read')
             result = self._priority_leads(limit)
             self._audit(actor_userid, text, result["type"])
             return result
@@ -442,11 +449,24 @@ class LocalAgentService:
         self._audit(actor_userid, text, result["type"])
         return result
 
+    def _authorize_action(self, principal, kind):
+        from app.agent.mail_accounts import authorize_mail
+        if kind in {'drafts','monitor'}:
+            authorize_mail(principal.userid, 'write' if kind == 'drafts' else 'read', principal)
+            principal.require('ai_crm', 'read' if kind == 'drafts' else 'write')
+        elif kind == 'review_outreach':
+            principal.scope('ai_crm', 'write')
+        elif kind in {'screen','exhibitors'}:
+            principal.require('ai_crm', 'write')
+        else:
+            raise HTTPException(403, '未知操作')
+
     def _audit(self, actor_userid: str | None, command: str, result_type: str) -> None:
         if actor_userid:
-            self.repository.audit(actor_userid, command, result_type)
+            self.repository.audit(actor_userid, 'agent_command', result_type)
 
     def _request_confirmation(self, kind: str, args: dict[str, Any], description: str, actor_userid=None) -> dict[str, Any]:
+        self._authorize_action(load_principal(actor_userid), kind)
         token = secrets.token_urlsafe(18)
         self.pending[token] = PendingAction(
             kind=kind,
@@ -466,7 +486,15 @@ class LocalAgentService:
         action = self.pending.get(token)
         if action and action.actor_userid != actor_userid:
             return {'type': 'forbidden', 'message': '只能由发起操作的用户确认。'}
-        self.pending.pop(token, None)
+        if action:
+            try:
+                self._authorize_action(load_principal(actor_userid), action.kind)
+            except (HTTPException, ValueError):
+                return {'type':'forbidden','message':'操作权限已失效。'}
+        with self.pending_lock:
+            claimed = self.pending.pop(token, None)
+        if claimed is not action:
+            return {'type':'error','message':'确认已被使用。'}
         if not action or action.expires_at < datetime.now(timezone.utc):
             return {"type": "error", "message": "确认已失效，请重新发出指令。"}
 
@@ -478,27 +506,15 @@ class LocalAgentService:
             except (ValueError, RuntimeError) as exc:
                 return {'type':'error','message':str(exc)}
         if action.kind == 'review_outreach':
-            changed = self.repository.review_outreach(**action.args)
+            changed = self.repository.review_outreach(**action.args, principal=load_principal(actor_userid))
             return {'type': 'result' if changed else 'error',
                     'message': '已更新，等待下一次企微同步。' if changed else '未找到该线索编号。'}
-        if action.kind in {'monitor', 'drafts'} and action.actor_userid not in (None, 'cxw'):
-            args = ['scripts/run_user_mail.py', '--user', action.actor_userid,
+        if action.kind in {'monitor', 'drafts'}:
+            args = ['-m', 'scripts.run_user_mail', '--user', action.actor_userid,
                     '--action', action.kind]
             if action.kind == 'drafts':
                 args += ['--ids', ','.join(action.args['ids'])]
             result = self.command_runner(args, 300)
-        elif action.kind == "monitor":
-            result = self.command_runner(["scripts/monitor_wecom_email_replies.py"], 180)
-        elif action.kind == "drafts":
-            result = self.command_runner(
-                [
-                    "scripts/create_wecom_mail_drafts.py",
-                    "--ids",
-                    ",".join(action.args["ids"]),
-                    "--apply",
-                ],
-                300,
-            )
         elif action.kind == "screen":
             result = self.command_runner(
                 [
@@ -519,7 +535,7 @@ class LocalAgentService:
         return {
             "type": "result" if result["ok"] else "error",
             "message": "操作完成。" if result["ok"] else "操作失败，请检查输出。",
-            "output": result["output"],
+            "output": "" if action.kind in {"monitor", "drafts"} else result["output"],
         }
 
     def _dashboard(self) -> dict[str, Any]:

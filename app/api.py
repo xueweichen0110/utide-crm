@@ -2,13 +2,12 @@ from datetime import date
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
-import secrets
 from app.agent import mail_setup
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from app import access_control as acl
 from pydantic import BaseModel
 
 from app.agent.service import LocalAgentService
-from app.agent.ui import AGENT_HTML
 from app.db import get_connection
 
 
@@ -18,7 +17,35 @@ app = FastAPI(
 )
 
 local_agent = LocalAgentService()
-mail_setup.bridge_key()  # Local authenticated bot transport, never displayed or logged.
+@app.middleware("http")
+async def enforce_identity(request: Request, call_next):
+    if not request.url.path.startswith('/api/'):
+        return await call_next(request)
+    outcome = 'error'
+    try:
+        request.state.principal = await acl.authenticate(request)
+        acl.reject_identity_parameters(dict(request.query_params))
+        if request.method in ('POST','PUT','PATCH'):
+            import json
+            try:
+                body = json.loads(await request.body())
+            except (ValueError, UnicodeDecodeError):
+                raise HTTPException(400, '无效JSON请求')
+            acl.reject_identity_parameters(body)
+        response = await call_next(request)
+        outcome = str(response.status_code)
+        return response
+    except HTTPException as exc:
+        outcome = str(exc.status_code)
+        return JSONResponse({'detail': exc.detail}, status_code=exc.status_code)
+    except Exception:
+        outcome = '503'
+        return JSONResponse({'detail': '权限服务暂不可用'}, status_code=503)
+    finally:
+        # Store metadata only; never bodies, mail contents, credentials or signatures.
+        acl.audit(getattr(request.state,'audit_actor',None), request.url.path,
+                  request.method, outcome, getattr(request.state,'request_id','unknown'))
+
 
 
 class AgentChatInput(BaseModel):
@@ -30,19 +57,17 @@ class AgentChatInput(BaseModel):
 
 @app.get("/agent", response_class=HTMLResponse)
 def local_agent_page():
-    return AGENT_HTML
+    return '<html lang="zh-CN"><meta charset="utf-8"><p>CRM 操作已启用用户隔离，请在企业微信私聊机器人使用。</p></html>'
 
 
 @app.post("/api/agent/chat")
 def local_agent_chat(data: AgentChatInput, request: Request):
+    data.actor_userid = request.state.principal.userid
+    data.chat_type = 'single' 
     if data.actor_userid and data.chat_type == 'group' and any(w in data.message for w in ('参展商','名单')):
         return {'type':'forbidden','message':'参展商名单及联系人结果请在机器人私聊中查看。'}
     if data.message.strip() in {'配置我的邮箱', '设置我的邮件签名', '查看我的邮箱连接状态'}:
         # Only trusted local bot transport can issue identity-bound invitations.
-        supplied = request.headers.get('x-utide-mail-setup-key', '')
-        if (not request.client or request.client.host not in ('127.0.0.1', '::1')
-                or not secrets.compare_digest(supplied, mail_setup.bridge_key())):
-            return {'type': 'forbidden', 'message': '请通过企微机器人私聊配置邮箱。'}
         if data.chat_type != 'single':
             return {'type': 'forbidden', 'message': '邮箱配置只能在机器人私聊中操作，请勿在群聊发送授权码。'}
         try:
@@ -62,8 +87,10 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             data.confirmation_token,
             data.actor_userid,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail="操作失败，请联系管理员")
 
 
 # ============================================================
@@ -75,18 +102,16 @@ async def exhibitor_upload(request: Request):
     import base64
     import json
     from app.agent import exhibitors
-    if (not request.client or request.client.host not in ('127.0.0.1','::1')
-        or not secrets.compare_digest(request.headers.get('x-utide-mail-setup-key',''), mail_setup.bridge_key())):
-        raise HTTPException(403, '仅允许本机机器人上传')
+    request.state.principal.require('ai_crm', 'write')
     content = b''
     async for chunk in request.stream():
         content += chunk
         if len(content) > 12 * 1024 * 1024: raise HTTPException(413, '文件过大')
     try:
         data = json.loads(content)
-        actor = data.get('actor_userid')
+        actor = request.state.principal.userid
         user = local_agent.repository.get_user(actor)
-        if data.get('chat_type') != 'single' or not user or not user['is_active'] or user['role'] != 'admin':
+        if not user or not user['is_active']:
             raise HTTPException(403, '仅允许启用的管理员在私聊上传')
         if data.get('preflight'):
             return {'ok':True}
@@ -180,7 +205,7 @@ class OpportunityInput(BaseModel):
 
 
 class SalesIntake(BaseModel):
-    actor: ActorInput
+    actor: Optional[ActorInput] = None
     customer: CustomerInput
     contact: Optional[ContactInput] = None
     activity: ActivityInput
@@ -203,9 +228,11 @@ def health_check():
 
 @app.get("/api/customers/search")
 def search_customers(
+    request: Request,
     q: str,
     limit: int = 10,
 ):
+    owner = request.state.principal.scope('crm', 'read')
     q = q.strip()
 
     if not q:
@@ -239,6 +266,7 @@ def search_customers(
                     WHERE
                         LOWER(customer_name)
                         LIKE LOWER(%s)
+                        AND (%s::text IS NULL OR salesperson_userid = %s)
                     ORDER BY
                         CASE
                             WHEN LOWER(customer_name)
@@ -251,6 +279,7 @@ def search_customers(
                     """,
                     (
                         f"%{q}%",
+                        owner, owner,
                         q,
                         limit,
                     ),
@@ -284,10 +313,12 @@ def search_customers(
             "count": len(results),
         }
 
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=str(exc),
+            detail="操作失败，请联系管理员",
         )
 # ============================================================
 # CRM Search - Contacts
@@ -295,10 +326,12 @@ def search_customers(
 
 @app.get("/api/contacts/search")
 def search_contacts(
+    request: Request,
     q: str,
     customer_name: Optional[str] = None,
     limit: int = 10,
 ):
+    owner = request.state.principal.scope('crm', 'read')
     q = q.strip()
 
     if not q:
@@ -320,16 +353,12 @@ def search_contacts(
                     f"%{q}%",
                 ]
 
-                customer_filter = ""
+                customer_filter = " AND (%s::text IS NULL OR cu.salesperson_userid = %s)"
+                params.extend([owner, owner])
 
                 if customer_name:
-                    customer_filter = """
-                        AND LOWER(cu.customer_name)
-                            LIKE LOWER(%s)
-                    """
-                    params.append(
-                        f"%{customer_name.strip()}%"
-                    )
+                    customer_filter += " AND LOWER(cu.customer_name) LIKE LOWER(%s)"
+                    params.append(f"%{customer_name.strip()}%")
 
                 params.append(limit)
 
@@ -427,17 +456,24 @@ def search_contacts(
             "count": len(results),
         }
 
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=str(exc),
+            detail="操作失败，请联系管理员",
         )
 # ============================================================
 # Sales Intake
 # ============================================================
 
 @app.post("/api/sales-intake")
-def create_sales_intake(data: SalesIntake):
+def create_sales_intake(data: SalesIntake, request: Request):
+    principal = request.state.principal
+    principal.scope('crm', 'write')
+    data.actor = ActorInput(wecom_userid=principal.salesperson_id or principal.userid,
+                            display_name=principal.display_name)
+    data.activity.salesperson = principal.display_name
 
     try:
         with get_connection() as conn:
@@ -449,15 +485,18 @@ def create_sales_intake(data: SalesIntake):
 
                 cur.execute(
                     """
-                    SELECT id
+                    SELECT id, salesperson_userid
                     FROM customers
                     WHERE LOWER(customer_name) = LOWER(%s)
-                    LIMIT 1
+                    ORDER BY id FOR UPDATE
                     """,
                     (data.customer.customer_name,)
                 )
 
-                row = cur.fetchone()
+                matches = cur.fetchall()
+                for match in matches:
+                    principal.require('crm', 'write', match[1])
+                row = matches[0] if matches else None
 
                 if row:
                     customer_id = row[0]
@@ -522,10 +561,10 @@ def create_sales_intake(data: SalesIntake):
                             """
                             SELECT id
                             FROM contacts
-                            WHERE LOWER(email) = LOWER(%s)
+                            WHERE LOWER(email) = LOWER(%s) AND customer_id = %s
                             LIMIT 1
                             """,
-                            (data.contact.email,)
+                            (data.contact.email, customer_id)
                         )
 
                         existing_contact = cur.fetchone()
@@ -909,6 +948,8 @@ def create_sales_intake(data: SalesIntake):
                     )
                 )
 
+            acl.audit(principal.userid, 'crm', 'sales_intake', 'success',
+                      request.state.request_id, conn=conn)
             conn.commit()
 
         return {
@@ -935,8 +976,34 @@ def create_sales_intake(data: SalesIntake):
             }
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="操作失败，请联系管理员"
         )
+
+
+@app.get('/api/ai-customers/search')
+def search_ai_customers(request: Request, q: str = '', limit: int = 20):
+    owner = request.state.principal.scope('ai_crm', 'read')
+    from psycopg.rows import dict_row
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""SELECT screening_id,company_name,ai_lead_tier,contact_name,
+                contact_email,outreach_owner_userid FROM lead_screening_results
+                WHERE company_name ILIKE %s AND (%s::text IS NULL OR outreach_owner_userid=%s)
+                ORDER BY id DESC LIMIT %s""", ('%'+q+'%',owner,owner,max(1,min(limit,50))))
+            rows = [dict(r) for r in cur.fetchall()]
+    return {'results': rows, 'count': len(rows)}
+
+
+@app.get('/api/intelligence/search')
+def search_intelligence(request: Request, product_name: str = '', company_name: str = '',
+                        signal_category: str = '', signal_source: str = '', jurisdiction: str = '', limit: int = 10):
+    request.state.principal.require('intelligence','read')
+    from app.tools.intelligence import search_intelligence as search_market_intelligence
+    return search_market_intelligence(product_name=product_name or None, company_name=company_name or None,
+        signal_category=signal_category or None, signal_source=signal_source or None,
+        jurisdiction=jurisdiction or None, limit=max(1,min(limit,50)))

@@ -10,7 +10,10 @@ MAIL_ACCOUNTS = {
 
 def mail_environment(actor, environ=None):
     source = dict(os.environ if environ is None else environ)
-    if actor in (None, 'cxw'):
+    if not actor:
+        raise ValueError('缺少邮箱用户身份')
+    if actor == 'cxw':
+        source.pop('WECOM_MAIL_NAMED_ACCOUNT', None)
         return source
     if actor not in MAIL_ACCOUNTS:
         raise ValueError('此用户尚未绑定独立邮箱，禁止使用默认邮箱。')
@@ -28,3 +31,18 @@ def mail_environment(actor, environ=None):
     source['WECOM_MAIL_SIGNATURE_DIR'] = str(Path('data/mail_signatures') / actor)
     source['WECOM_MAIL_NAMED_ACCOUNT'] = actor
     return source
+
+
+def authorize_mail(actor, action, principal=None):
+    from app.access_control import load_principal
+    principal = principal or load_principal(actor)
+    if principal.userid != actor:
+        raise ValueError('邮箱身份不匹配')
+    if actor == 'cxw':
+        address = os.environ.get('WECOM_MAIL_USERNAME', '').lower()
+    else:
+        address = MAIL_ACCOUNTS.get(actor, ('', ''))[0]
+    if not address:
+        raise ValueError('此用户未绑定邮箱')
+    principal.require('mail:' + address, action, actor)
+    return address

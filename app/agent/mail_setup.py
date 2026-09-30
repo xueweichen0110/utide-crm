@@ -56,11 +56,10 @@ def base_url():
 
 
 def authorized(actor):
-    from app.agent.mail_accounts import MAIL_ACCOUNTS
-    from app.agent.service import AgentRepository
-    user = AgentRepository().get_user(actor)
-    if actor not in MAIL_ACCOUNTS or not user or not user['is_active'] or user['role'] != 'admin':
-        raise ValueError('账号未获授权或已停用。')
+    from app.agent.mail_accounts import authorize_mail, MAIL_ACCOUNTS
+    if actor not in MAIL_ACCOUNTS:
+        raise ValueError('此账号未配置自助邮箱绑定')
+    authorize_mail(actor, 'write')
 
 
 def issue(actor):

@@ -13,9 +13,11 @@ def main():
     parser.add_argument('--ids')
     args = parser.parse_args()
     load_dotenv()
-    user = AgentRepository().get_user(args.user)
-    if not user or not user['is_active'] or user['role'] != 'admin':
-        raise RuntimeError('用户未获授权或已停用。')
+    from app.agent.mail_accounts import authorize_mail
+    from app.access_control import load_principal
+    principal = load_principal(args.user)
+    authorize_mail(args.user, 'read' if args.action == 'monitor' else 'write', principal)
+    principal.require('ai_crm', 'write' if args.action == 'monitor' else 'read')
     config = mail_environment(args.user)
     os.environ.update(config)  # Worker process only; API process env is untouched.
     if args.action == 'monitor':

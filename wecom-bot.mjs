@@ -1,3 +1,4 @@
+import { signedPost } from './signed-transport.mjs';
 import AiBot, { generateReqId } from '@wecom/aibot-node-sdk';
 import 'dotenv/config';
 import fs from 'node:fs/promises';
@@ -48,24 +49,7 @@ function formatReply(result) {
 }
 
 async function callLocalAgent(message, confirmationToken = null, actorUserid = null, chatType = null) {
-  const headers = { 'content-type': 'application/json' };
-  if (['配置我的邮箱','设置我的邮件签名','查看我的邮箱连接状态'].includes(message.trim())) {
-    if (chatType !== 'single') return {message: '请通过机器人私聊配置邮箱，请勿在群聊发送授权码。'};
-    try {
-      headers['x-utide-mail-setup-key'] = await fs.readFile(path.resolve('.private/mail_setup/bridge.key'), 'utf8');
-    } catch { return {message: '邮箱配置服务尚未初始化，请联系管理员。'}; }
-  }
-  const response = await fetch(agentUrl, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      message,
-      confirmation_token: confirmationToken,
-      actor_userid: actorUserid,
-      chat_type: chatType,
-    }),
-    signal: AbortSignal.timeout(30 * 60 * 1000),
-  });
+  const response = await signedPost(agentUrl, {message,confirmation_token:confirmationToken}, actorUserid,chatType);
   if (!response.ok) throw new Error(`Local agent returned HTTP ${response.status}`);
   return response.json();
 }
@@ -121,7 +105,7 @@ client.on('message.text', async (frame) => {
         result = { message: '当前没有等待确认的操作，请重新发出指令。' };
       } else {
         pendingByUser.delete(key);
-        result = await callLocalAgent('', token, actorUserid);
+        result = await callLocalAgent('', token, actorUserid, frame.body?.chattype);
       }
     } else if (message === '取消') {
       pendingByUser.delete(key);
@@ -145,13 +129,8 @@ client.on('message.file', async (frame) => {
     return;
   }
   try {
-    const bridge = await fs.readFile(path.resolve('.private/mail_setup/bridge.key'), 'utf8');
     const post = async data => {
-      const response = await fetch(new URL('/api/agent/exhibitors/upload', agentUrl), {
-        method:'POST', headers:{'content-type':'application/json','x-utide-mail-setup-key':bridge},
-        body:JSON.stringify({actor_userid:body.from?.userid,chat_type:body.chattype,...data}),
-        signal:AbortSignal.timeout(30000),
-      });
+      const response = await signedPost(new URL('/api/agent/exhibitors/upload', agentUrl), data, body.from?.userid, body.chattype);
       if (!response.ok) throw new Error('上传被拒绝');
       return response.json();
     };
