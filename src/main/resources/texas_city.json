@@ -1,0 +1,4602 @@
+[
+  {
+    "code": "ABERNATHY",
+    "value": "ABERNATHY"
+  },
+  {
+    "code": "ABILENE",
+    "value": "ABILENE"
+  },
+  {
+    "code": "ACTON",
+    "value": "ACTON"
+  },
+  {
+    "code": "ADDISON",
+    "value": "ADDISON"
+  },
+  {
+    "code": "ALAMO",
+    "value": "ALAMO"
+  },
+  {
+    "code": "ALAMO HEIGHTS",
+    "value": "ALAMO HEIGHTS"
+  },
+  {
+    "code": "ALBANY",
+    "value": "ALBANY"
+  },
+  {
+    "code": "ALBUQUERQUE",
+    "value": "ALBUQUERQUE"
+  },
+  {
+    "code": "ALEDO",
+    "value": "ALEDO"
+  },
+  {
+    "code": "ALEXANDRIA",
+    "value": "ALEXANDRIA"
+  },
+  {
+    "code": "ALICE",
+    "value": "ALICE"
+  },
+  {
+    "code": "ALLEN",
+    "value": "ALLEN"
+  },
+  {
+    "code": "ALPINE",
+    "value": "ALPINE"
+  },
+  {
+    "code": "ALTAMONTE SPG",
+    "value": "ALTAMONTE SPG"
+  },
+  {
+    "code": "ALTAMONTE SPRINGS",
+    "value": "ALTAMONTE SPRINGS"
+  },
+  {
+    "code": "ALTO",
+    "value": "ALTO"
+  },
+  {
+    "code": "ALTON",
+    "value": "ALTON"
+  },
+  {
+    "code": "ALTOONA",
+    "value": "ALTOONA"
+  },
+  {
+    "code": "ALVARADO",
+    "value": "ALVARADO"
+  },
+  {
+    "code": "ALVIN",
+    "value": "ALVIN"
+  },
+  {
+    "code": "AMARILLO",
+    "value": "AMARILLO"
+  },
+  {
+    "code": "AMHERST",
+    "value": "AMHERST"
+  },
+  {
+    "code": "AMORY",
+    "value": "AMORY"
+  },
+  {
+    "code": "ANAHEIM",
+    "value": "ANAHEIM"
+  },
+  {
+    "code": "ANAHUAC",
+    "value": "ANAHUAC"
+  },
+  {
+    "code": "ANDOVER",
+    "value": "ANDOVER"
+  },
+  {
+    "code": "ANDREWS",
+    "value": "ANDREWS"
+  },
+  {
+    "code": "ANGLETON",
+    "value": "ANGLETON"
+  },
+  {
+    "code": "ANN ARBOR",
+    "value": "ANN ARBOR"
+  },
+  {
+    "code": "ANNA",
+    "value": "ANNA"
+  },
+  {
+    "code": "ANNAPOLIS",
+    "value": "ANNAPOLIS"
+  },
+  {
+    "code": "ANSON",
+    "value": "ANSON"
+  },
+  {
+    "code": "ANTHONY",
+    "value": "ANTHONY"
+  },
+  {
+    "code": "APOPKA",
+    "value": "APOPKA"
+  },
+  {
+    "code": "ARANSAS PASS",
+    "value": "ARANSAS PASS"
+  },
+  {
+    "code": "ARCADIA",
+    "value": "ARCADIA"
+  },
+  {
+    "code": "ARCHER CITY",
+    "value": "ARCHER CITY"
+  },
+  {
+    "code": "ARGYLE",
+    "value": "ARGYLE"
+  },
+  {
+    "code": "ARLINGTON",
+    "value": "ARLINGTON"
+  },
+  {
+    "code": "ARMONK",
+    "value": "ARMONK"
+  },
+  {
+    "code": "ASPERMONT",
+    "value": "ASPERMONT"
+  },
+  {
+    "code": "ATHENS",
+    "value": "ATHENS"
+  },
+  {
+    "code": "ATLANTA",
+    "value": "ATLANTA"
+  },
+  {
+    "code": "AUBREY",
+    "value": "AUBREY"
+  },
+  {
+    "code": "AUSTIN",
+    "value": "AUSTIN"
+  },
+  {
+    "code": "AVOCA",
+    "value": "AVOCA"
+  },
+  {
+    "code": "AVON",
+    "value": "AVON"
+  },
+  {
+    "code": "AVON LAKE",
+    "value": "AVON LAKE"
+  },
+  {
+    "code": "AZLE",
+    "value": "AZLE"
+  },
+  {
+    "code": "BACLIFF",
+    "value": "BACLIFF"
+  },
+  {
+    "code": "BAKERSFIELD",
+    "value": "BAKERSFIELD"
+  },
+  {
+    "code": "BALCH SPRINGS",
+    "value": "BALCH SPRINGS"
+  },
+  {
+    "code": "BALCONES HEIGHTS",
+    "value": "BALCONES HEIGHTS"
+  },
+  {
+    "code": "BALLINGER",
+    "value": "BALLINGER"
+  },
+  {
+    "code": "BANDERA",
+    "value": "BANDERA"
+  },
+  {
+    "code": "BANGS",
+    "value": "BANGS"
+  },
+  {
+    "code": "BARLETT",
+    "value": "BARLETT"
+  },
+  {
+    "code": "BARTLETT",
+    "value": "BARTLETT"
+  },
+  {
+    "code": "BARTONVILLE",
+    "value": "BARTONVILLE"
+  },
+  {
+    "code": "BASTROP",
+    "value": "BASTROP"
+  },
+  {
+    "code": "BATON ROUGE",
+    "value": "BATON ROUGE"
+  },
+  {
+    "code": "BAY CITY",
+    "value": "BAY CITY"
+  },
+  {
+    "code": "BAYTOWN",
+    "value": "BAYTOWN"
+  },
+  {
+    "code": "BEACHWOOD",
+    "value": "BEACHWOOD"
+  },
+  {
+    "code": "BEAUMONT",
+    "value": "BEAUMONT"
+  },
+  {
+    "code": "BEAVER DAM",
+    "value": "BEAVER DAM"
+  },
+  {
+    "code": "BEAVERTON",
+    "value": "BEAVERTON"
+  },
+  {
+    "code": "BEDFORD",
+    "value": "BEDFORD"
+  },
+  {
+    "code": "BEE CAVE",
+    "value": "BEE CAVE"
+  },
+  {
+    "code": "BEEVILLE",
+    "value": "BEEVILLE"
+  },
+  {
+    "code": "BEL AIRE",
+    "value": "BEL AIRE"
+  },
+  {
+    "code": "BELLAIRE",
+    "value": "BELLAIRE"
+  },
+  {
+    "code": "BELLEVILLE",
+    "value": "BELLEVILLE"
+  },
+  {
+    "code": "BELLMEAD",
+    "value": "BELLMEAD"
+  },
+  {
+    "code": "BELLMORE",
+    "value": "BELLMORE"
+  },
+  {
+    "code": "BELLS",
+    "value": "BELLS"
+  },
+  {
+    "code": "BELLVILLE",
+    "value": "BELLVILLE"
+  },
+  {
+    "code": "BELTON",
+    "value": "BELTON"
+  },
+  {
+    "code": "BEMIDJI",
+    "value": "BEMIDJI"
+  },
+  {
+    "code": "BENBROOK",
+    "value": "BENBROOK"
+  },
+  {
+    "code": "BENNINGTON",
+    "value": "BENNINGTON"
+  },
+  {
+    "code": "BENTONVILLE",
+    "value": "BENTONVILLE"
+  },
+  {
+    "code": "BETHESDA",
+    "value": "BETHESDA"
+  },
+  {
+    "code": "BEVERLY HILLS",
+    "value": "BEVERLY HILLS"
+  },
+  {
+    "code": "BIG LAKE",
+    "value": "BIG LAKE"
+  },
+  {
+    "code": "BIG SPRING",
+    "value": "BIG SPRING"
+  },
+  {
+    "code": "BILLINGS",
+    "value": "BILLINGS"
+  },
+  {
+    "code": "BIRMINGHAM",
+    "value": "BIRMINGHAM"
+  },
+  {
+    "code": "BLANCO",
+    "value": "BLANCO"
+  },
+  {
+    "code": "BLUE ASH",
+    "value": "BLUE ASH"
+  },
+  {
+    "code": "BOCA RATON",
+    "value": "BOCA RATON"
+  },
+  {
+    "code": "BOERNE",
+    "value": "BOERNE"
+  },
+  {
+    "code": "BOGART",
+    "value": "BOGART"
+  },
+  {
+    "code": "BOGUE CHITTO",
+    "value": "BOGUE CHITTO"
+  },
+  {
+    "code": "BOISE",
+    "value": "BOISE"
+  },
+  {
+    "code": "BONHAM",
+    "value": "BONHAM"
+  },
+  {
+    "code": "BONITA SPRINGS",
+    "value": "BONITA SPRINGS"
+  },
+  {
+    "code": "BOOTHWYN",
+    "value": "BOOTHWYN"
+  },
+  {
+    "code": "BORGER",
+    "value": "BORGER"
+  },
+  {
+    "code": "BOSSIER CITY",
+    "value": "BOSSIER CITY"
+  },
+  {
+    "code": "BOSTON",
+    "value": "BOSTON"
+  },
+  {
+    "code": "BOULDER",
+    "value": "BOULDER"
+  },
+  {
+    "code": "BOWIE",
+    "value": "BOWIE"
+  },
+  {
+    "code": "BOYD",
+    "value": "BOYD"
+  },
+  {
+    "code": "BOYNTON BEACH",
+    "value": "BOYNTON BEACH"
+  },
+  {
+    "code": "BRACKETTVILLE",
+    "value": "BRACKETTVILLE"
+  },
+  {
+    "code": "BRADENTON",
+    "value": "BRADENTON"
+  },
+  {
+    "code": "BRADY",
+    "value": "BRADY"
+  },
+  {
+    "code": "BRAZORIA",
+    "value": "BRAZORIA"
+  },
+  {
+    "code": "BRECKENRIDGE",
+    "value": "BRECKENRIDGE"
+  },
+  {
+    "code": "BREMOND",
+    "value": "BREMOND"
+  },
+  {
+    "code": "BRENHAM",
+    "value": "BRENHAM"
+  },
+  {
+    "code": "BRENTWOOD",
+    "value": "BRENTWOOD"
+  },
+  {
+    "code": "BRIDGE CITY",
+    "value": "BRIDGE CITY"
+  },
+  {
+    "code": "BRIDGEPORT",
+    "value": "BRIDGEPORT"
+  },
+  {
+    "code": "BROCK",
+    "value": "BROCK"
+  },
+  {
+    "code": "BROKEN ARROW",
+    "value": "BROKEN ARROW"
+  },
+  {
+    "code": "BRONX",
+    "value": "BRONX"
+  },
+  {
+    "code": "BROOKLYN",
+    "value": "BROOKLYN"
+  },
+  {
+    "code": "BROOKS",
+    "value": "BROOKS"
+  },
+  {
+    "code": "BROOKSHIRE",
+    "value": "BROOKSHIRE"
+  },
+  {
+    "code": "BROUSSARD",
+    "value": "BROUSSARD"
+  },
+  {
+    "code": "BROWNFIELD",
+    "value": "BROWNFIELD"
+  },
+  {
+    "code": "BROWNSVILLE",
+    "value": "BROWNSVILLE"
+  },
+  {
+    "code": "BROWNWOOD",
+    "value": "BROWNWOOD"
+  },
+  {
+    "code": "BRUNSWICK",
+    "value": "BRUNSWICK"
+  },
+  {
+    "code": "BRYAN",
+    "value": "BRYAN"
+  },
+  {
+    "code": "BUCKINGHAM",
+    "value": "BUCKINGHAM"
+  },
+  {
+    "code": "BUDA",
+    "value": "BUDA"
+  },
+  {
+    "code": "BUFFALO",
+    "value": "BUFFALO"
+  },
+  {
+    "code": "BULLARD",
+    "value": "BULLARD"
+  },
+  {
+    "code": "BUNA",
+    "value": "BUNA"
+  },
+  {
+    "code": "BURGETTSTOWN",
+    "value": "BURGETTSTOWN"
+  },
+  {
+    "code": "BURKBURNETT",
+    "value": "BURKBURNETT"
+  },
+  {
+    "code": "BURLESON",
+    "value": "BURLESON"
+  },
+  {
+    "code": "BURLINGTON",
+    "value": "BURLINGTON"
+  },
+  {
+    "code": "BURNET",
+    "value": "BURNET"
+  },
+  {
+    "code": "BURR RIDGE",
+    "value": "BURR RIDGE"
+  },
+  {
+    "code": "CALABASAS",
+    "value": "CALABASAS"
+  },
+  {
+    "code": "CALDWELL",
+    "value": "CALDWELL"
+  },
+  {
+    "code": "CAMERON",
+    "value": "CAMERON"
+  },
+  {
+    "code": "CAMP WOOD",
+    "value": "CAMP WOOD"
+  },
+  {
+    "code": "CANADIAN",
+    "value": "CANADIAN"
+  },
+  {
+    "code": "CANTON",
+    "value": "CANTON"
+  },
+  {
+    "code": "CANUTILLO",
+    "value": "CANUTILLO"
+  },
+  {
+    "code": "CANYON",
+    "value": "CANYON"
+  },
+  {
+    "code": "CANYON LAKE",
+    "value": "CANYON LAKE"
+  },
+  {
+    "code": "CAPE CORAL",
+    "value": "CAPE CORAL"
+  },
+  {
+    "code": "CARLSBAD",
+    "value": "CARLSBAD"
+  },
+  {
+    "code": "CARMEL",
+    "value": "CARMEL"
+  },
+  {
+    "code": "CARPINTERIA",
+    "value": "CARPINTERIA"
+  },
+  {
+    "code": "CARRIZO SPGS",
+    "value": "CARRIZO SPGS"
+  },
+  {
+    "code": "CARRIZO SPRINGS",
+    "value": "CARRIZO SPRINGS"
+  },
+  {
+    "code": "CARROLLTON",
+    "value": "CARROLLTON"
+  },
+  {
+    "code": "CARSON",
+    "value": "CARSON"
+  },
+  {
+    "code": "CARTHAGE",
+    "value": "CARTHAGE"
+  },
+  {
+    "code": "CARY",
+    "value": "CARY"
+  },
+  {
+    "code": "CASSELBERRY",
+    "value": "CASSELBERRY"
+  },
+  {
+    "code": "CASTLE HILLS",
+    "value": "CASTLE HILLS"
+  },
+  {
+    "code": "CASTLE ROCK",
+    "value": "CASTLE ROCK"
+  },
+  {
+    "code": "CASTROVILLE",
+    "value": "CASTROVILLE"
+  },
+  {
+    "code": "CEDAR HILL",
+    "value": "CEDAR HILL"
+  },
+  {
+    "code": "CEDAR KNOLLS",
+    "value": "CEDAR KNOLLS"
+  },
+  {
+    "code": "CEDAR PARK",
+    "value": "CEDAR PARK"
+  },
+  {
+    "code": "CELINA",
+    "value": "CELINA"
+  },
+  {
+    "code": "CENTENNIAL",
+    "value": "CENTENNIAL"
+  },
+  {
+    "code": "CENTER",
+    "value": "CENTER"
+  },
+  {
+    "code": "CENTERVILLE",
+    "value": "CENTERVILLE"
+  },
+  {
+    "code": "CHANDLER",
+    "value": "CHANDLER"
+  },
+  {
+    "code": "CHANNELVIEW",
+    "value": "CHANNELVIEW"
+  },
+  {
+    "code": "CHAPIN",
+    "value": "CHAPIN"
+  },
+  {
+    "code": "CHARLESTOWN",
+    "value": "CHARLESTOWN"
+  },
+  {
+    "code": "CHARLOTTE",
+    "value": "CHARLOTTE"
+  },
+  {
+    "code": "CHATTANOOGA",
+    "value": "CHATTANOOGA"
+  },
+  {
+    "code": "CHEEKTOWAGA",
+    "value": "CHEEKTOWAGA"
+  },
+  {
+    "code": "CHERRY HILL",
+    "value": "CHERRY HILL"
+  },
+  {
+    "code": "CHESTERFIELD",
+    "value": "CHESTERFIELD"
+  },
+  {
+    "code": "CHICAGO",
+    "value": "CHICAGO"
+  },
+  {
+    "code": "CHILDRESS",
+    "value": "CHILDRESS"
+  },
+  {
+    "code": "CHULA VISTA",
+    "value": "CHULA VISTA"
+  },
+  {
+    "code": "CIBOLO",
+    "value": "CIBOLO"
+  },
+  {
+    "code": "CICERO",
+    "value": "CICERO"
+  },
+  {
+    "code": "CINCINNATI",
+    "value": "CINCINNATI"
+  },
+  {
+    "code": "CISCO",
+    "value": "CISCO"
+  },
+  {
+    "code": "CLARENDON",
+    "value": "CLARENDON"
+  },
+  {
+    "code": "CLARKSVILLE",
+    "value": "CLARKSVILLE"
+  },
+  {
+    "code": "CLAUDE",
+    "value": "CLAUDE"
+  },
+  {
+    "code": "CLEARWATER",
+    "value": "CLEARWATER"
+  },
+  {
+    "code": "CLEBURNE",
+    "value": "CLEBURNE"
+  },
+  {
+    "code": "CLEVELAND",
+    "value": "CLEVELAND"
+  },
+  {
+    "code": "CLIFTON",
+    "value": "CLIFTON"
+  },
+  {
+    "code": "CLUTE",
+    "value": "CLUTE"
+  },
+  {
+    "code": "CLYDE",
+    "value": "CLYDE"
+  },
+  {
+    "code": "COCKEYSVILLE",
+    "value": "COCKEYSVILLE"
+  },
+  {
+    "code": "COCKRELL HILL",
+    "value": "COCKRELL HILL"
+  },
+  {
+    "code": "COCONUT CREEK",
+    "value": "COCONUT CREEK"
+  },
+  {
+    "code": "COLDSPRING",
+    "value": "COLDSPRING"
+  },
+  {
+    "code": "COLEMAN",
+    "value": "COLEMAN"
+  },
+  {
+    "code": "COLLEGE STA",
+    "value": "COLLEGE STA"
+  },
+  {
+    "code": "COLLEGE STATION",
+    "value": "COLLEGE STATION"
+  },
+  {
+    "code": "COLLEYVILLE",
+    "value": "COLLEYVILLE"
+  },
+  {
+    "code": "COLLIERVILLE",
+    "value": "COLLIERVILLE"
+  },
+  {
+    "code": "COLLINGDALE",
+    "value": "COLLINGDALE"
+  },
+  {
+    "code": "COLORADO CITY",
+    "value": "COLORADO CITY"
+  },
+  {
+    "code": "COLORADO SPRINGS",
+    "value": "COLORADO SPRINGS"
+  },
+  {
+    "code": "COLUMBIA",
+    "value": "COLUMBIA"
+  },
+  {
+    "code": "COLUMBUS",
+    "value": "COLUMBUS"
+  },
+  {
+    "code": "COMANCHE",
+    "value": "COMANCHE"
+  },
+  {
+    "code": "COMFORT",
+    "value": "COMFORT"
+  },
+  {
+    "code": "COMMERCE",
+    "value": "COMMERCE"
+  },
+  {
+    "code": "CONCORD",
+    "value": "CONCORD"
+  },
+  {
+    "code": "CONROE",
+    "value": "CONROE"
+  },
+  {
+    "code": "CONVERSE",
+    "value": "CONVERSE"
+  },
+  {
+    "code": "CONWAY",
+    "value": "CONWAY"
+  },
+  {
+    "code": "COOKEVILLE",
+    "value": "COOKEVILLE"
+  },
+  {
+    "code": "COOPER",
+    "value": "COOPER"
+  },
+  {
+    "code": "COPPELL",
+    "value": "COPPELL"
+  },
+  {
+    "code": "COPPERAS COVE",
+    "value": "COPPERAS COVE"
+  },
+  {
+    "code": "CORAL GABLES",
+    "value": "CORAL GABLES"
+  },
+  {
+    "code": "CORAL SPRINGS",
+    "value": "CORAL SPRINGS"
+  },
+  {
+    "code": "CORALVILLE",
+    "value": "CORALVILLE"
+  },
+  {
+    "code": "CORAOPOLIS",
+    "value": "CORAOPOLIS"
+  },
+  {
+    "code": "CORINTH",
+    "value": "CORINTH"
+  },
+  {
+    "code": "CORONA",
+    "value": "CORONA"
+  },
+  {
+    "code": "CORPUS CHRISTI",
+    "value": "CORPUS CHRISTI"
+  },
+  {
+    "code": "CORRIGAN",
+    "value": "CORRIGAN"
+  },
+  {
+    "code": "CORSICANA",
+    "value": "CORSICANA"
+  },
+  {
+    "code": "COTULLA",
+    "value": "COTULLA"
+  },
+  {
+    "code": "COUNCIL BLUFFS",
+    "value": "COUNCIL BLUFFS"
+  },
+  {
+    "code": "COVINA",
+    "value": "COVINA"
+  },
+  {
+    "code": "CRANBURY",
+    "value": "CRANBURY"
+  },
+  {
+    "code": "CRANDALL",
+    "value": "CRANDALL"
+  },
+  {
+    "code": "CRANE",
+    "value": "CRANE"
+  },
+  {
+    "code": "CRESTVIEW",
+    "value": "CRESTVIEW"
+  },
+  {
+    "code": "CRESTWOOD",
+    "value": "CRESTWOOD"
+  },
+  {
+    "code": "CROCKETT",
+    "value": "CROCKETT"
+  },
+  {
+    "code": "CROSBY",
+    "value": "CROSBY"
+  },
+  {
+    "code": "CROSBYTON",
+    "value": "CROSBYTON"
+  },
+  {
+    "code": "CROSS ROADS",
+    "value": "CROSS ROADS"
+  },
+  {
+    "code": "CROWELL",
+    "value": "CROWELL"
+  },
+  {
+    "code": "CROWLEY",
+    "value": "CROWLEY"
+  },
+  {
+    "code": "CRYSTAL BEACH",
+    "value": "CRYSTAL BEACH"
+  },
+  {
+    "code": "CRYSTAL CITY",
+    "value": "CRYSTAL CITY"
+  },
+  {
+    "code": "CUERO",
+    "value": "CUERO"
+  },
+  {
+    "code": "CULVER CITY",
+    "value": "CULVER CITY"
+  },
+  {
+    "code": "CUMBERLAND",
+    "value": "CUMBERLAND"
+  },
+  {
+    "code": "CUMMING",
+    "value": "CUMMING"
+  },
+  {
+    "code": "CYPRESS",
+    "value": "CYPRESS"
+  },
+  {
+    "code": "DAINGERFIELD",
+    "value": "DAINGERFIELD"
+  },
+  {
+    "code": "DALE",
+    "value": "DALE"
+  },
+  {
+    "code": "DALHART",
+    "value": "DALHART"
+  },
+  {
+    "code": "DALLAS",
+    "value": "DALLAS"
+  },
+  {
+    "code": "DAPHNE",
+    "value": "DAPHNE"
+  },
+  {
+    "code": "DAVIE",
+    "value": "DAVIE"
+  },
+  {
+    "code": "DAYTON",
+    "value": "DAYTON"
+  },
+  {
+    "code": "DE FOREST",
+    "value": "DE FOREST"
+  },
+  {
+    "code": "DE LEON",
+    "value": "DE LEON"
+  },
+  {
+    "code": "DECATUR",
+    "value": "DECATUR"
+  },
+  {
+    "code": "DEER PARK",
+    "value": "DEER PARK"
+  },
+  {
+    "code": "DEERFIELD BCH",
+    "value": "DEERFIELD BCH"
+  },
+  {
+    "code": "DEERFIELD BEACH",
+    "value": "DEERFIELD BEACH"
+  },
+  {
+    "code": "DEKALB",
+    "value": "DEKALB"
+  },
+  {
+    "code": "DEL RIO",
+    "value": "DEL RIO"
+  },
+  {
+    "code": "DEL VALLE",
+    "value": "DEL VALLE"
+  },
+  {
+    "code": "DELRAY BEACH",
+    "value": "DELRAY BEACH"
+  },
+  {
+    "code": "DENISON",
+    "value": "DENISON"
+  },
+  {
+    "code": "DENTON",
+    "value": "DENTON"
+  },
+  {
+    "code": "DENVER",
+    "value": "DENVER"
+  },
+  {
+    "code": "DENVER CITY",
+    "value": "DENVER CITY"
+  },
+  {
+    "code": "DES MOINES",
+    "value": "DES MOINES"
+  },
+  {
+    "code": "DES PLAINES",
+    "value": "DES PLAINES"
+  },
+  {
+    "code": "DESOTO",
+    "value": "DESOTO"
+  },
+  {
+    "code": "DEVINE",
+    "value": "DEVINE"
+  },
+  {
+    "code": "DEXTER",
+    "value": "DEXTER"
+  },
+  {
+    "code": "DFW AIRPORT",
+    "value": "DFW AIRPORT"
+  },
+  {
+    "code": "DIBOLL",
+    "value": "DIBOLL"
+  },
+  {
+    "code": "DICKINSON",
+    "value": "DICKINSON"
+  },
+  {
+    "code": "DICKSON",
+    "value": "DICKSON"
+  },
+  {
+    "code": "DILLEY",
+    "value": "DILLEY"
+  },
+  {
+    "code": "DIMMITT",
+    "value": "DIMMITT"
+  },
+  {
+    "code": "DONNA",
+    "value": "DONNA"
+  },
+  {
+    "code": "DOTHAN",
+    "value": "DOTHAN"
+  },
+  {
+    "code": "DRAPER",
+    "value": "DRAPER"
+  },
+  {
+    "code": "DRIPPING SPGS",
+    "value": "DRIPPING SPGS"
+  },
+  {
+    "code": "DRIPPING SPRINGS",
+    "value": "DRIPPING SPRINGS"
+  },
+  {
+    "code": "DUBLIN",
+    "value": "DUBLIN"
+  },
+  {
+    "code": "DUBUQUE",
+    "value": "DUBUQUE"
+  },
+  {
+    "code": "DUMAS",
+    "value": "DUMAS"
+  },
+  {
+    "code": "DUNCANVILLE",
+    "value": "DUNCANVILLE"
+  },
+  {
+    "code": "DUNEDIN",
+    "value": "DUNEDIN"
+  },
+  {
+    "code": "DURANT",
+    "value": "DURANT"
+  },
+  {
+    "code": "DURHAM",
+    "value": "DURHAM"
+  },
+  {
+    "code": "EAGAN",
+    "value": "EAGAN"
+  },
+  {
+    "code": "EAGLE LAKE",
+    "value": "EAGLE LAKE"
+  },
+  {
+    "code": "EAGLE PASS",
+    "value": "EAGLE PASS"
+  },
+  {
+    "code": "EARTH CITY",
+    "value": "EARTH CITY"
+  },
+  {
+    "code": "EAST BERNARD",
+    "value": "EAST BERNARD"
+  },
+  {
+    "code": "EAST RUTHERFORD",
+    "value": "EAST RUTHERFORD"
+  },
+  {
+    "code": "EASTLAND",
+    "value": "EASTLAND"
+  },
+  {
+    "code": "EASTON",
+    "value": "EASTON"
+  },
+  {
+    "code": "EDCOUCH",
+    "value": "EDCOUCH"
+  },
+  {
+    "code": "EDEN",
+    "value": "EDEN"
+  },
+  {
+    "code": "EDGEWOOD",
+    "value": "EDGEWOOD"
+  },
+  {
+    "code": "EDINBURG",
+    "value": "EDINBURG"
+  },
+  {
+    "code": "EDISON",
+    "value": "EDISON"
+  },
+  {
+    "code": "EDNA",
+    "value": "EDNA"
+  },
+  {
+    "code": "EDWARDS",
+    "value": "EDWARDS"
+  },
+  {
+    "code": "EDWARDSVILLE",
+    "value": "EDWARDSVILLE"
+  },
+  {
+    "code": "EGG HARBOR TOWNSHIP",
+    "value": "EGG HARBOR TOWNSHIP"
+  },
+  {
+    "code": "EL CAMPO",
+    "value": "EL CAMPO"
+  },
+  {
+    "code": "EL PASO",
+    "value": "EL PASO"
+  },
+  {
+    "code": "ELDORADO",
+    "value": "ELDORADO"
+  },
+  {
+    "code": "ELECTRA",
+    "value": "ELECTRA"
+  },
+  {
+    "code": "ELGIN",
+    "value": "ELGIN"
+  },
+  {
+    "code": "ELK GROVE VLG",
+    "value": "ELK GROVE VLG"
+  },
+  {
+    "code": "ELKVIEW",
+    "value": "ELKVIEW"
+  },
+  {
+    "code": "ELLICOTT CITY",
+    "value": "ELLICOTT CITY"
+  },
+  {
+    "code": "ELMHURST",
+    "value": "ELMHURST"
+  },
+  {
+    "code": "ELSA",
+    "value": "ELSA"
+  },
+  {
+    "code": "EMORY",
+    "value": "EMORY"
+  },
+  {
+    "code": "ENCINAL",
+    "value": "ENCINAL"
+  },
+  {
+    "code": "ENCINO",
+    "value": "ENCINO"
+  },
+  {
+    "code": "ENGLEWOOD",
+    "value": "ENGLEWOOD"
+  },
+  {
+    "code": "ENNIS",
+    "value": "ENNIS"
+  },
+  {
+    "code": "ERIE",
+    "value": "ERIE"
+  },
+  {
+    "code": "EULESS",
+    "value": "EULESS"
+  },
+  {
+    "code": "EVANSTON",
+    "value": "EVANSTON"
+  },
+  {
+    "code": "EVERETT",
+    "value": "EVERETT"
+  },
+  {
+    "code": "FABENS",
+    "value": "FABENS"
+  },
+  {
+    "code": "FAIR OAKS RANCH",
+    "value": "FAIR OAKS RANCH"
+  },
+  {
+    "code": "FAIRFAX",
+    "value": "FAIRFAX"
+  },
+  {
+    "code": "FAIRFIELD",
+    "value": "FAIRFIELD"
+  },
+  {
+    "code": "FALFURRIAS",
+    "value": "FALFURRIAS"
+  },
+  {
+    "code": "FARGO",
+    "value": "FARGO"
+  },
+  {
+    "code": "FARMERS BRANCH",
+    "value": "FARMERS BRANCH"
+  },
+  {
+    "code": "FARMERSVILLE",
+    "value": "FARMERSVILLE"
+  },
+  {
+    "code": "FARMINGTON",
+    "value": "FARMINGTON"
+  },
+  {
+    "code": "FATE",
+    "value": "FATE"
+  },
+  {
+    "code": "FENTON",
+    "value": "FENTON"
+  },
+  {
+    "code": "FERRIS",
+    "value": "FERRIS"
+  },
+  {
+    "code": "FISHERS",
+    "value": "FISHERS"
+  },
+  {
+    "code": "FLETCHER",
+    "value": "FLETCHER"
+  },
+  {
+    "code": "FLINT",
+    "value": "FLINT"
+  },
+  {
+    "code": "FLORENCE",
+    "value": "FLORENCE"
+  },
+  {
+    "code": "FLORESVILLE",
+    "value": "FLORESVILLE"
+  },
+  {
+    "code": "FLOWER MOUND",
+    "value": "FLOWER MOUND"
+  },
+  {
+    "code": "FLOWOOD",
+    "value": "FLOWOOD"
+  },
+  {
+    "code": "FLOYDADA",
+    "value": "FLOYDADA"
+  },
+  {
+    "code": "FOLCROFT",
+    "value": "FOLCROFT"
+  },
+  {
+    "code": "FOREST HILL",
+    "value": "FOREST HILL"
+  },
+  {
+    "code": "FORNEY",
+    "value": "FORNEY"
+  },
+  {
+    "code": "FORT HANCOCK",
+    "value": "FORT HANCOCK"
+  },
+  {
+    "code": "FORT LAUDERDALE",
+    "value": "FORT LAUDERDALE"
+  },
+  {
+    "code": "FORT MYERS",
+    "value": "FORT MYERS"
+  },
+  {
+    "code": "FORT PAYNE",
+    "value": "FORT PAYNE"
+  },
+  {
+    "code": "FORT SMITH",
+    "value": "FORT SMITH"
+  },
+  {
+    "code": "FORT STOCKTON",
+    "value": "FORT STOCKTON"
+  },
+  {
+    "code": "FORT WASHINGTON",
+    "value": "FORT WASHINGTON"
+  },
+  {
+    "code": "FORT WAYNE",
+    "value": "FORT WAYNE"
+  },
+  {
+    "code": "FORT WORTH",
+    "value": "FORT WORTH"
+  },
+  {
+    "code": "FRAMINGHAM",
+    "value": "FRAMINGHAM"
+  },
+  {
+    "code": "FRANKLIN",
+    "value": "FRANKLIN"
+  },
+  {
+    "code": "FRANKSTON",
+    "value": "FRANKSTON"
+  },
+  {
+    "code": "FREDERICKSBRG",
+    "value": "FREDERICKSBRG"
+  },
+  {
+    "code": "FREDERICKSBURG",
+    "value": "FREDERICKSBURG"
+  },
+  {
+    "code": "FREEPORT",
+    "value": "FREEPORT"
+  },
+  {
+    "code": "FREMONT",
+    "value": "FREMONT"
+  },
+  {
+    "code": "FRESH MEADOWS",
+    "value": "FRESH MEADOWS"
+  },
+  {
+    "code": "FRESNO",
+    "value": "FRESNO"
+  },
+  {
+    "code": "FRIENDSWOOD",
+    "value": "FRIENDSWOOD"
+  },
+  {
+    "code": "FRIONA",
+    "value": "FRIONA"
+  },
+  {
+    "code": "FRISCO",
+    "value": "FRISCO"
+  },
+  {
+    "code": "FRITCH",
+    "value": "FRITCH"
+  },
+  {
+    "code": "FT LAUDERDALE",
+    "value": "FT LAUDERDALE"
+  },
+  {
+    "code": "FT WASHINGTON",
+    "value": "FT WASHINGTON"
+  },
+  {
+    "code": "FULSHEAR",
+    "value": "FULSHEAR"
+  },
+  {
+    "code": "GADSDEN",
+    "value": "GADSDEN"
+  },
+  {
+    "code": "GAINESVILLE",
+    "value": "GAINESVILLE"
+  },
+  {
+    "code": "GALLOWAY",
+    "value": "GALLOWAY"
+  },
+  {
+    "code": "GALVESTON",
+    "value": "GALVESTON"
+  },
+  {
+    "code": "GANADO",
+    "value": "GANADO"
+  },
+  {
+    "code": "GARDEN CITY",
+    "value": "GARDEN CITY"
+  },
+  {
+    "code": "GARFIELD",
+    "value": "GARFIELD"
+  },
+  {
+    "code": "GARLAND",
+    "value": "GARLAND"
+  },
+  {
+    "code": "GARNET VALLEY",
+    "value": "GARNET VALLEY"
+  },
+  {
+    "code": "GATESVILLE",
+    "value": "GATESVILLE"
+  },
+  {
+    "code": "GEORGETOWN",
+    "value": "GEORGETOWN"
+  },
+  {
+    "code": "GERMANTOWN",
+    "value": "GERMANTOWN"
+  },
+  {
+    "code": "GIDDINGS",
+    "value": "GIDDINGS"
+  },
+  {
+    "code": "GILBERT",
+    "value": "GILBERT"
+  },
+  {
+    "code": "GILMER",
+    "value": "GILMER"
+  },
+  {
+    "code": "GLADEWATER",
+    "value": "GLADEWATER"
+  },
+  {
+    "code": "GLEN ROSE",
+    "value": "GLEN ROSE"
+  },
+  {
+    "code": "GLENDALE",
+    "value": "GLENDALE"
+  },
+  {
+    "code": "GOLDEN",
+    "value": "GOLDEN"
+  },
+  {
+    "code": "GOLDTHWAITE",
+    "value": "GOLDTHWAITE"
+  },
+  {
+    "code": "GOLIAD",
+    "value": "GOLIAD"
+  },
+  {
+    "code": "GONZALES",
+    "value": "GONZALES"
+  },
+  {
+    "code": "GOODYEAR",
+    "value": "GOODYEAR"
+  },
+  {
+    "code": "GOUVERNEUR",
+    "value": "GOUVERNEUR"
+  },
+  {
+    "code": "GRAHAM",
+    "value": "GRAHAM"
+  },
+  {
+    "code": "GRANBURY",
+    "value": "GRANBURY"
+  },
+  {
+    "code": "GRAND PRAIRIE",
+    "value": "GRAND PRAIRIE"
+  },
+  {
+    "code": "GRAND SALINE",
+    "value": "GRAND SALINE"
+  },
+  {
+    "code": "GRANDFIELD",
+    "value": "GRANDFIELD"
+  },
+  {
+    "code": "GRAPELAND",
+    "value": "GRAPELAND"
+  },
+  {
+    "code": "GRAPEVINE",
+    "value": "GRAPEVINE"
+  },
+  {
+    "code": "GREAT NECK",
+    "value": "GREAT NECK"
+  },
+  {
+    "code": "GREENSBORO",
+    "value": "GREENSBORO"
+  },
+  {
+    "code": "GREENVILLE",
+    "value": "GREENVILLE"
+  },
+  {
+    "code": "GREER",
+    "value": "GREER"
+  },
+  {
+    "code": "GRIMES",
+    "value": "GRIMES"
+  },
+  {
+    "code": "GROESBECK",
+    "value": "GROESBECK"
+  },
+  {
+    "code": "GROVE CITY",
+    "value": "GROVE CITY"
+  },
+  {
+    "code": "GROVES",
+    "value": "GROVES"
+  },
+  {
+    "code": "GROVETON",
+    "value": "GROVETON"
+  },
+  {
+    "code": "GROVETOWN",
+    "value": "GROVETOWN"
+  },
+  {
+    "code": "GUN BARREL CITY",
+    "value": "GUN BARREL CITY"
+  },
+  {
+    "code": "GUNTER",
+    "value": "GUNTER"
+  },
+  {
+    "code": "HALE CENTER",
+    "value": "HALE CENTER"
+  },
+  {
+    "code": "HALLANDALE",
+    "value": "HALLANDALE"
+  },
+  {
+    "code": "HALLANDALE BEACH",
+    "value": "HALLANDALE BEACH"
+  },
+  {
+    "code": "HALLETTSVILLE",
+    "value": "HALLETTSVILLE"
+  },
+  {
+    "code": "HALLSVILLE",
+    "value": "HALLSVILLE"
+  },
+  {
+    "code": "HALTOM CITY",
+    "value": "HALTOM CITY"
+  },
+  {
+    "code": "HAMILTON",
+    "value": "HAMILTON"
+  },
+  {
+    "code": "HANFORD",
+    "value": "HANFORD"
+  },
+  {
+    "code": "HANOVER",
+    "value": "HANOVER"
+  },
+  {
+    "code": "HARAHAN",
+    "value": "HARAHAN"
+  },
+  {
+    "code": "HARKER HEIGHTS",
+    "value": "HARKER HEIGHTS"
+  },
+  {
+    "code": "HARKER HTS",
+    "value": "HARKER HTS"
+  },
+  {
+    "code": "HARLINGEN",
+    "value": "HARLINGEN"
+  },
+  {
+    "code": "HARRISBURG",
+    "value": "HARRISBURG"
+  },
+  {
+    "code": "HART",
+    "value": "HART"
+  },
+  {
+    "code": "HARTSELLE",
+    "value": "HARTSELLE"
+  },
+  {
+    "code": "HARVEY",
+    "value": "HARVEY"
+  },
+  {
+    "code": "HASKELL",
+    "value": "HASKELL"
+  },
+  {
+    "code": "HASLET",
+    "value": "HASLET"
+  },
+  {
+    "code": "HASTINGS",
+    "value": "HASTINGS"
+  },
+  {
+    "code": "HATTIESBURG",
+    "value": "HATTIESBURG"
+  },
+  {
+    "code": "HAVERFORD",
+    "value": "HAVERFORD"
+  },
+  {
+    "code": "HAWKINS",
+    "value": "HAWKINS"
+  },
+  {
+    "code": "HAWTHORNE",
+    "value": "HAWTHORNE"
+  },
+  {
+    "code": "HAYWARD",
+    "value": "HAYWARD"
+  },
+  {
+    "code": "HEARNE",
+    "value": "HEARNE"
+  },
+  {
+    "code": "HEATH",
+    "value": "HEATH"
+  },
+  {
+    "code": "HELOTES",
+    "value": "HELOTES"
+  },
+  {
+    "code": "HEMPHILL",
+    "value": "HEMPHILL"
+  },
+  {
+    "code": "HEMPSTEAD",
+    "value": "HEMPSTEAD"
+  },
+  {
+    "code": "HENDERSON",
+    "value": "HENDERSON"
+  },
+  {
+    "code": "HENRICO",
+    "value": "HENRICO"
+  },
+  {
+    "code": "HENRIETTA",
+    "value": "HENRIETTA"
+  },
+  {
+    "code": "HEREFORD",
+    "value": "HEREFORD"
+  },
+  {
+    "code": "HEWITT",
+    "value": "HEWITT"
+  },
+  {
+    "code": "HIALEAH",
+    "value": "HIALEAH"
+  },
+  {
+    "code": "HICKORY CREEK",
+    "value": "HICKORY CREEK"
+  },
+  {
+    "code": "HICKSVILLE",
+    "value": "HICKSVILLE"
+  },
+  {
+    "code": "HICO",
+    "value": "HICO"
+  },
+  {
+    "code": "HIDALGO",
+    "value": "HIDALGO"
+  },
+  {
+    "code": "HIGHLAND",
+    "value": "HIGHLAND"
+  },
+  {
+    "code": "HIGHLAND VILLAGE",
+    "value": "HIGHLAND VILLAGE"
+  },
+  {
+    "code": "HILLSBORO",
+    "value": "HILLSBORO"
+  },
+  {
+    "code": "HILLSIDE",
+    "value": "HILLSIDE"
+  },
+  {
+    "code": "HITCHCOCK",
+    "value": "HITCHCOCK"
+  },
+  {
+    "code": "HOCKLEY",
+    "value": "HOCKLEY"
+  },
+  {
+    "code": "HOLLADAY",
+    "value": "HOLLADAY"
+  },
+  {
+    "code": "HOLLIDAY",
+    "value": "HOLLIDAY"
+  },
+  {
+    "code": "HOLLYWOOD",
+    "value": "HOLLYWOOD"
+  },
+  {
+    "code": "HOMEWOOD",
+    "value": "HOMEWOOD"
+  },
+  {
+    "code": "HONDO",
+    "value": "HONDO"
+  },
+  {
+    "code": "HONEY GROVE",
+    "value": "HONEY GROVE"
+  },
+  {
+    "code": "HOOKS",
+    "value": "HOOKS"
+  },
+  {
+    "code": "HOOKSETT",
+    "value": "HOOKSETT"
+  },
+  {
+    "code": "HOPEWELL",
+    "value": "HOPEWELL"
+  },
+  {
+    "code": "HORIZON CITY",
+    "value": "HORIZON CITY"
+  },
+  {
+    "code": "HORSESHOE BAY",
+    "value": "HORSESHOE BAY"
+  },
+  {
+    "code": "HOUMA",
+    "value": "HOUMA"
+  },
+  {
+    "code": "HOUSTON",
+    "value": "HOUSTON"
+  },
+  {
+    "code": "HOWELL",
+    "value": "HOWELL"
+  },
+  {
+    "code": "HUBBARD",
+    "value": "HUBBARD"
+  },
+  {
+    "code": "HUDSON",
+    "value": "HUDSON"
+  },
+  {
+    "code": "HUDSON OAKS",
+    "value": "HUDSON OAKS"
+  },
+  {
+    "code": "HUMBLE",
+    "value": "HUMBLE"
+  },
+  {
+    "code": "HUNTINGTN BCH",
+    "value": "HUNTINGTN BCH"
+  },
+  {
+    "code": "HUNTINGTON",
+    "value": "HUNTINGTON"
+  },
+  {
+    "code": "HUNTSVILLE",
+    "value": "HUNTSVILLE"
+  },
+  {
+    "code": "HURST",
+    "value": "HURST"
+  },
+  {
+    "code": "HUTTO",
+    "value": "HUTTO"
+  },
+  {
+    "code": "HYDRO",
+    "value": "HYDRO"
+  },
+  {
+    "code": "IDALOU",
+    "value": "IDALOU"
+  },
+  {
+    "code": "IMPERIAL",
+    "value": "IMPERIAL"
+  },
+  {
+    "code": "INDIANA",
+    "value": "INDIANA"
+  },
+  {
+    "code": "INDIANAPOLIS",
+    "value": "INDIANAPOLIS"
+  },
+  {
+    "code": "INGLESIDE",
+    "value": "INGLESIDE"
+  },
+  {
+    "code": "IOWA PARK",
+    "value": "IOWA PARK"
+  },
+  {
+    "code": "IRAAN",
+    "value": "IRAAN"
+  },
+  {
+    "code": "IRVINE",
+    "value": "IRVINE"
+  },
+  {
+    "code": "IRVING",
+    "value": "IRVING"
+  },
+  {
+    "code": "ISLIP TERRACE",
+    "value": "ISLIP TERRACE"
+  },
+  {
+    "code": "ITASCA",
+    "value": "ITASCA"
+  },
+  {
+    "code": "JACINTO CITY",
+    "value": "JACINTO CITY"
+  },
+  {
+    "code": "JACKSBORO",
+    "value": "JACKSBORO"
+  },
+  {
+    "code": "JACKSONVILLE",
+    "value": "JACKSONVILLE"
+  },
+  {
+    "code": "JARRELL",
+    "value": "JARRELL"
+  },
+  {
+    "code": "JASPER",
+    "value": "JASPER"
+  },
+  {
+    "code": "JEFFERSONTOWN",
+    "value": "JEFFERSONTOWN"
+  },
+  {
+    "code": "JEFFERSONVILLE",
+    "value": "JEFFERSONVILLE"
+  },
+  {
+    "code": "JEFFERSONVLLE",
+    "value": "JEFFERSONVLLE"
+  },
+  {
+    "code": "JERSEY VILLAGE",
+    "value": "JERSEY VILLAGE"
+  },
+  {
+    "code": "JERSEY VILLIAGE",
+    "value": "JERSEY VILLIAGE"
+  },
+  {
+    "code": "JEWETT",
+    "value": "JEWETT"
+  },
+  {
+    "code": "JOAQUIN",
+    "value": "JOAQUIN"
+  },
+  {
+    "code": "JOHNSON CITY",
+    "value": "JOHNSON CITY"
+  },
+  {
+    "code": "JOSHUA",
+    "value": "JOSHUA"
+  },
+  {
+    "code": "JOURDANTON",
+    "value": "JOURDANTON"
+  },
+  {
+    "code": "JUNCTION",
+    "value": "JUNCTION"
+  },
+  {
+    "code": "JUPITER",
+    "value": "JUPITER"
+  },
+  {
+    "code": "JUSTIN",
+    "value": "JUSTIN"
+  },
+  {
+    "code": "KALAMAZOO",
+    "value": "KALAMAZOO"
+  },
+  {
+    "code": "KANSAS CITY",
+    "value": "KANSAS CITY"
+  },
+  {
+    "code": "KARNES CITY",
+    "value": "KARNES CITY"
+  },
+  {
+    "code": "KATY",
+    "value": "KATY"
+  },
+  {
+    "code": "KAUFMAN",
+    "value": "KAUFMAN"
+  },
+  {
+    "code": "KEENE",
+    "value": "KEENE"
+  },
+  {
+    "code": "KELLER",
+    "value": "KELLER"
+  },
+  {
+    "code": "KEMAH",
+    "value": "KEMAH"
+  },
+  {
+    "code": "KEMP",
+    "value": "KEMP"
+  },
+  {
+    "code": "KENDLETON",
+    "value": "KENDLETON"
+  },
+  {
+    "code": "KENEDY",
+    "value": "KENEDY"
+  },
+  {
+    "code": "KENNER",
+    "value": "KENNER"
+  },
+  {
+    "code": "KENNESAW",
+    "value": "KENNESAW"
+  },
+  {
+    "code": "KENT",
+    "value": "KENT"
+  },
+  {
+    "code": "KERMIT",
+    "value": "KERMIT"
+  },
+  {
+    "code": "KERNERSVILLE",
+    "value": "KERNERSVILLE"
+  },
+  {
+    "code": "KERRVILLE",
+    "value": "KERRVILLE"
+  },
+  {
+    "code": "KILGORE",
+    "value": "KILGORE"
+  },
+  {
+    "code": "KILLEEN",
+    "value": "KILLEEN"
+  },
+  {
+    "code": "KINGSLAND",
+    "value": "KINGSLAND"
+  },
+  {
+    "code": "KINGSPORT",
+    "value": "KINGSPORT"
+  },
+  {
+    "code": "KINGSVILLE",
+    "value": "KINGSVILLE"
+  },
+  {
+    "code": "KINGWOOD",
+    "value": "KINGWOOD"
+  },
+  {
+    "code": "KIRBYVILLE",
+    "value": "KIRBYVILLE"
+  },
+  {
+    "code": "KISSIMMEE",
+    "value": "KISSIMMEE"
+  },
+  {
+    "code": "KNOX CITY",
+    "value": "KNOX CITY"
+  },
+  {
+    "code": "KNOXVILLE",
+    "value": "KNOXVILLE"
+  },
+  {
+    "code": "KOUNTZE",
+    "value": "KOUNTZE"
+  },
+  {
+    "code": "KRUM",
+    "value": "KRUM"
+  },
+  {
+    "code": "KYLE",
+    "value": "KYLE"
+  },
+  {
+    "code": "LA BLANCA",
+    "value": "LA BLANCA"
+  },
+  {
+    "code": "LA FERIA",
+    "value": "LA FERIA"
+  },
+  {
+    "code": "LA GRANGE",
+    "value": "LA GRANGE"
+  },
+  {
+    "code": "LA HABRA",
+    "value": "LA HABRA"
+  },
+  {
+    "code": "LA JOYA",
+    "value": "LA JOYA"
+  },
+  {
+    "code": "LA MARQUE",
+    "value": "LA MARQUE"
+  },
+  {
+    "code": "LA PALMA",
+    "value": "LA PALMA"
+  },
+  {
+    "code": "LA PORTE",
+    "value": "LA PORTE"
+  },
+  {
+    "code": "LA VERGNE",
+    "value": "LA VERGNE"
+  },
+  {
+    "code": "LA VERNIA",
+    "value": "LA VERNIA"
+  },
+  {
+    "code": "LA VISTA",
+    "value": "LA VISTA"
+  },
+  {
+    "code": "LAFAYETTE",
+    "value": "LAFAYETTE"
+  },
+  {
+    "code": "LAGO VISTA",
+    "value": "LAGO VISTA"
+  },
+  {
+    "code": "LAGUNA HILLS",
+    "value": "LAGUNA HILLS"
+  },
+  {
+    "code": "LAKE CHARLES",
+    "value": "LAKE CHARLES"
+  },
+  {
+    "code": "LAKE DALLAS",
+    "value": "LAKE DALLAS"
+  },
+  {
+    "code": "LAKE JACKSON",
+    "value": "LAKE JACKSON"
+  },
+  {
+    "code": "LAKE MARY",
+    "value": "LAKE MARY"
+  },
+  {
+    "code": "LAKE OSWEGO",
+    "value": "LAKE OSWEGO"
+  },
+  {
+    "code": "LAKE WORTH",
+    "value": "LAKE WORTH"
+  },
+  {
+    "code": "LAKELAND",
+    "value": "LAKELAND"
+  },
+  {
+    "code": "LAKEWAY",
+    "value": "LAKEWAY"
+  },
+  {
+    "code": "LAMESA",
+    "value": "LAMESA"
+  },
+  {
+    "code": "LAMPASAS",
+    "value": "LAMPASAS"
+  },
+  {
+    "code": "LANCASTER",
+    "value": "LANCASTER"
+  },
+  {
+    "code": "LANTANA",
+    "value": "LANTANA"
+  },
+  {
+    "code": "LARAMIE",
+    "value": "LARAMIE"
+  },
+  {
+    "code": "LAREDO",
+    "value": "LAREDO"
+  },
+  {
+    "code": "LAS CRUCES",
+    "value": "LAS CRUCES"
+  },
+  {
+    "code": "LAS VEGAS",
+    "value": "LAS VEGAS"
+  },
+  {
+    "code": "LAUREL",
+    "value": "LAUREL"
+  },
+  {
+    "code": "LAVERNIA",
+    "value": "LAVERNIA"
+  },
+  {
+    "code": "LAWRENCE",
+    "value": "LAWRENCE"
+  },
+  {
+    "code": "LAWRENCEVILLE",
+    "value": "LAWRENCEVILLE"
+  },
+  {
+    "code": "LEAGUE CITY",
+    "value": "LEAGUE CITY"
+  },
+  {
+    "code": "LEAKEY",
+    "value": "LEAKEY"
+  },
+  {
+    "code": "LEANDER",
+    "value": "LEANDER"
+  },
+  {
+    "code": "LEDGEWOOD",
+    "value": "LEDGEWOOD"
+  },
+  {
+    "code": "LEES SUMMIT",
+    "value": "LEES SUMMIT"
+  },
+  {
+    "code": "LEHIGH ACRES",
+    "value": "LEHIGH ACRES"
+  },
+  {
+    "code": "LENEXA",
+    "value": "LENEXA"
+  },
+  {
+    "code": "LENOIR",
+    "value": "LENOIR"
+  },
+  {
+    "code": "LEONARD",
+    "value": "LEONARD"
+  },
+  {
+    "code": "LEVELLAND",
+    "value": "LEVELLAND"
+  },
+  {
+    "code": "LEWISVILLE",
+    "value": "LEWISVILLE"
+  },
+  {
+    "code": "LEXINGTON",
+    "value": "LEXINGTON"
+  },
+  {
+    "code": "LIBERTY",
+    "value": "LIBERTY"
+  },
+  {
+    "code": "LIBERTY HILL",
+    "value": "LIBERTY HILL"
+  },
+  {
+    "code": "LIBERTYVILLE",
+    "value": "LIBERTYVILLE"
+  },
+  {
+    "code": "LINDALE",
+    "value": "LINDALE"
+  },
+  {
+    "code": "LINDEN",
+    "value": "LINDEN"
+  },
+  {
+    "code": "LINDON",
+    "value": "LINDON"
+  },
+  {
+    "code": "LITCHFIELD PK",
+    "value": "LITCHFIELD PK"
+  },
+  {
+    "code": "LITTLE CHUTE",
+    "value": "LITTLE CHUTE"
+  },
+  {
+    "code": "LITTLE ELM",
+    "value": "LITTLE ELM"
+  },
+  {
+    "code": "LITTLE ROCK",
+    "value": "LITTLE ROCK"
+  },
+  {
+    "code": "LITTLEFIELD",
+    "value": "LITTLEFIELD"
+  },
+  {
+    "code": "LIVE OAK",
+    "value": "LIVE OAK"
+  },
+  {
+    "code": "LIVINGSTON",
+    "value": "LIVINGSTON"
+  },
+  {
+    "code": "LIVONIA",
+    "value": "LIVONIA"
+  },
+  {
+    "code": "LLANO",
+    "value": "LLANO"
+  },
+  {
+    "code": "LOCKHART",
+    "value": "LOCKHART"
+  },
+  {
+    "code": "LOCKNEY",
+    "value": "LOCKNEY"
+  },
+  {
+    "code": "LOGAN",
+    "value": "LOGAN"
+  },
+  {
+    "code": "LOMBARD",
+    "value": "LOMBARD"
+  },
+  {
+    "code": "LONG BEACH",
+    "value": "LONG BEACH"
+  },
+  {
+    "code": "LONGVIEW",
+    "value": "LONGVIEW"
+  },
+  {
+    "code": "LORENA",
+    "value": "LORENA"
+  },
+  {
+    "code": "LOS ANGELES",
+    "value": "LOS ANGELES"
+  },
+  {
+    "code": "LOS FRESNOS",
+    "value": "LOS FRESNOS"
+  },
+  {
+    "code": "LOS LUNAS",
+    "value": "LOS LUNAS"
+  },
+  {
+    "code": "LOUISVILLE",
+    "value": "LOUISVILLE"
+  },
+  {
+    "code": "LUBBOCK",
+    "value": "LUBBOCK"
+  },
+  {
+    "code": "LUCAS",
+    "value": "LUCAS"
+  },
+  {
+    "code": "LUFKIN",
+    "value": "LUFKIN"
+  },
+  {
+    "code": "LULING",
+    "value": "LULING"
+  },
+  {
+    "code": "LUMBERTON",
+    "value": "LUMBERTON"
+  },
+  {
+    "code": "LUTZ",
+    "value": "LUTZ"
+  },
+  {
+    "code": "LYNBROOK",
+    "value": "LYNBROOK"
+  },
+  {
+    "code": "LYTLE",
+    "value": "LYTLE"
+  },
+  {
+    "code": "MABANK",
+    "value": "MABANK"
+  },
+  {
+    "code": "MADISON",
+    "value": "MADISON"
+  },
+  {
+    "code": "MADISONVILLE",
+    "value": "MADISONVILLE"
+  },
+  {
+    "code": "MAGNOLIA",
+    "value": "MAGNOLIA"
+  },
+  {
+    "code": "MALAKOFF",
+    "value": "MALAKOFF"
+  },
+  {
+    "code": "MANASSAS",
+    "value": "MANASSAS"
+  },
+  {
+    "code": "MANCHESTER",
+    "value": "MANCHESTER"
+  },
+  {
+    "code": "MANOR",
+    "value": "MANOR"
+  },
+  {
+    "code": "MANSFIELD",
+    "value": "MANSFIELD"
+  },
+  {
+    "code": "MANVEL",
+    "value": "MANVEL"
+  },
+  {
+    "code": "MARBLE FALLS",
+    "value": "MARBLE FALLS"
+  },
+  {
+    "code": "MARCO ISLAND",
+    "value": "MARCO ISLAND"
+  },
+  {
+    "code": "MARCUS HOOK",
+    "value": "MARCUS HOOK"
+  },
+  {
+    "code": "MARFA",
+    "value": "MARFA"
+  },
+  {
+    "code": "MARLIN",
+    "value": "MARLIN"
+  },
+  {
+    "code": "MARRERO",
+    "value": "MARRERO"
+  },
+  {
+    "code": "MARSHALL",
+    "value": "MARSHALL"
+  },
+  {
+    "code": "MARYLAND HEIGHTS",
+    "value": "MARYLAND HEIGHTS"
+  },
+  {
+    "code": "MARYSVILLE",
+    "value": "MARYSVILLE"
+  },
+  {
+    "code": "MARYVILLE",
+    "value": "MARYVILLE"
+  },
+  {
+    "code": "MASON",
+    "value": "MASON"
+  },
+  {
+    "code": "MATHIS",
+    "value": "MATHIS"
+  },
+  {
+    "code": "MAURICEVILLE",
+    "value": "MAURICEVILLE"
+  },
+  {
+    "code": "MC CAMEY",
+    "value": "MC CAMEY"
+  },
+  {
+    "code": "MCALLEN",
+    "value": "MCALLEN"
+  },
+  {
+    "code": "MCCAMEY",
+    "value": "MCCAMEY"
+  },
+  {
+    "code": "MCGREGOR",
+    "value": "MCGREGOR"
+  },
+  {
+    "code": "MCKINNEY",
+    "value": "MCKINNEY"
+  },
+  {
+    "code": "MEADOWS PLACE",
+    "value": "MEADOWS PLACE"
+  },
+  {
+    "code": "MECHANICSBURG",
+    "value": "MECHANICSBURG"
+  },
+  {
+    "code": "MELISSA",
+    "value": "MELISSA"
+  },
+  {
+    "code": "MELROSE",
+    "value": "MELROSE"
+  },
+  {
+    "code": "MEMPHIS",
+    "value": "MEMPHIS"
+  },
+  {
+    "code": "MENDOTA HEIGHTS",
+    "value": "MENDOTA HEIGHTS"
+  },
+  {
+    "code": "MENOMONEE FALLS",
+    "value": "MENOMONEE FALLS"
+  },
+  {
+    "code": "MERCEDES",
+    "value": "MERCEDES"
+  },
+  {
+    "code": "MERIDIAN",
+    "value": "MERIDIAN"
+  },
+  {
+    "code": "MERKEL",
+    "value": "MERKEL"
+  },
+  {
+    "code": "MESA",
+    "value": "MESA"
+  },
+  {
+    "code": "MESQUITE",
+    "value": "MESQUITE"
+  },
+  {
+    "code": "METAIRIE",
+    "value": "METAIRIE"
+  },
+  {
+    "code": "MEXIA",
+    "value": "MEXIA"
+  },
+  {
+    "code": "MIAMI",
+    "value": "MIAMI"
+  },
+  {
+    "code": "MIAMI GARDENS",
+    "value": "MIAMI GARDENS"
+  },
+  {
+    "code": "MIAMI LAKES",
+    "value": "MIAMI LAKES"
+  },
+  {
+    "code": "MIDLAND",
+    "value": "MIDLAND"
+  },
+  {
+    "code": "MIDLOTHIAN",
+    "value": "MIDLOTHIAN"
+  },
+  {
+    "code": "MIDVALE",
+    "value": "MIDVALE"
+  },
+  {
+    "code": "MILFORD",
+    "value": "MILFORD"
+  },
+  {
+    "code": "MILLBURN",
+    "value": "MILLBURN"
+  },
+  {
+    "code": "MILWAUKEE",
+    "value": "MILWAUKEE"
+  },
+  {
+    "code": "MINEOLA",
+    "value": "MINEOLA"
+  },
+  {
+    "code": "MINERAL WELLS",
+    "value": "MINERAL WELLS"
+  },
+  {
+    "code": "MINNEAPOLIS",
+    "value": "MINNEAPOLIS"
+  },
+  {
+    "code": "MIRAMAR",
+    "value": "MIRAMAR"
+  },
+  {
+    "code": "MIRAMAR BEACH",
+    "value": "MIRAMAR BEACH"
+  },
+  {
+    "code": "MISSION",
+    "value": "MISSION"
+  },
+  {
+    "code": "MISSOULA",
+    "value": "MISSOULA"
+  },
+  {
+    "code": "MISSOURI CITY",
+    "value": "MISSOURI CITY"
+  },
+  {
+    "code": "MOBILE",
+    "value": "MOBILE"
+  },
+  {
+    "code": "MOLINE",
+    "value": "MOLINE"
+  },
+  {
+    "code": "MONACA",
+    "value": "MONACA"
+  },
+  {
+    "code": "MONAHANS",
+    "value": "MONAHANS"
+  },
+  {
+    "code": "MONROE",
+    "value": "MONROE"
+  },
+  {
+    "code": "MONROEVILLE",
+    "value": "MONROEVILLE"
+  },
+  {
+    "code": "MONTGOMERY",
+    "value": "MONTGOMERY"
+  },
+  {
+    "code": "MONTGOMERYVLE",
+    "value": "MONTGOMERYVLE"
+  },
+  {
+    "code": "MOORESTOWN",
+    "value": "MOORESTOWN"
+  },
+  {
+    "code": "MORGANVILLE",
+    "value": "MORGANVILLE"
+  },
+  {
+    "code": "MORRISTOWN",
+    "value": "MORRISTOWN"
+  },
+  {
+    "code": "MORRISVILLE",
+    "value": "MORRISVILLE"
+  },
+  {
+    "code": "MORTON",
+    "value": "MORTON"
+  },
+  {
+    "code": "MORTON GROVE",
+    "value": "MORTON GROVE"
+  },
+  {
+    "code": "MOUNDS",
+    "value": "MOUNDS"
+  },
+  {
+    "code": "MOUNT LAUREL",
+    "value": "MOUNT LAUREL"
+  },
+  {
+    "code": "MOUNT PLEASANT",
+    "value": "MOUNT PLEASANT"
+  },
+  {
+    "code": "MOUNT PROSPECT",
+    "value": "MOUNT PROSPECT"
+  },
+  {
+    "code": "MOUNT VERNON",
+    "value": "MOUNT VERNON"
+  },
+  {
+    "code": "MOUNTAIN VIEW",
+    "value": "MOUNTAIN VIEW"
+  },
+  {
+    "code": "MT PLEASANT",
+    "value": "MT PLEASANT"
+  },
+  {
+    "code": "MT PROSPECT",
+    "value": "MT PROSPECT"
+  },
+  {
+    "code": "MUENSTER",
+    "value": "MUENSTER"
+  },
+  {
+    "code": "MULESHOE",
+    "value": "MULESHOE"
+  },
+  {
+    "code": "MURFREESBORO",
+    "value": "MURFREESBORO"
+  },
+  {
+    "code": "MURPHY",
+    "value": "MURPHY"
+  },
+  {
+    "code": "MURRAY",
+    "value": "MURRAY"
+  },
+  {
+    "code": "N HOLLYWOOD",
+    "value": "N HOLLYWOOD"
+  },
+  {
+    "code": "N RICHLAND HILLS",
+    "value": "N RICHLAND HILLS"
+  },
+  {
+    "code": "N RICHLND HLS",
+    "value": "N RICHLND HLS"
+  },
+  {
+    "code": "NACOGDOCHES",
+    "value": "NACOGDOCHES"
+  },
+  {
+    "code": "NAPERVILLE",
+    "value": "NAPERVILLE"
+  },
+  {
+    "code": "NAPLES",
+    "value": "NAPLES"
+  },
+  {
+    "code": "NASH",
+    "value": "NASH"
+  },
+  {
+    "code": "NASHUA",
+    "value": "NASHUA"
+  },
+  {
+    "code": "NASHVILLE",
+    "value": "NASHVILLE"
+  },
+  {
+    "code": "NASSAU BAY",
+    "value": "NASSAU BAY"
+  },
+  {
+    "code": "NATCHITOCHES",
+    "value": "NATCHITOCHES"
+  },
+  {
+    "code": "NAVASOTA",
+    "value": "NAVASOTA"
+  },
+  {
+    "code": "NEDERLAND",
+    "value": "NEDERLAND"
+  },
+  {
+    "code": "NEEDVILLE",
+    "value": "NEEDVILLE"
+  },
+  {
+    "code": "NEVADA",
+    "value": "NEVADA"
+  },
+  {
+    "code": "NEW ALBANY",
+    "value": "NEW ALBANY"
+  },
+  {
+    "code": "NEW BOSTON",
+    "value": "NEW BOSTON"
+  },
+  {
+    "code": "NEW BRAUNFELS",
+    "value": "NEW BRAUNFELS"
+  },
+  {
+    "code": "NEW CANEY",
+    "value": "NEW CANEY"
+  },
+  {
+    "code": "NEW CASTLE",
+    "value": "NEW CASTLE"
+  },
+  {
+    "code": "NEW HYDE PARK",
+    "value": "NEW HYDE PARK"
+  },
+  {
+    "code": "NEW ORLEANS",
+    "value": "NEW ORLEANS"
+  },
+  {
+    "code": "NEW PRT RCHY",
+    "value": "NEW PRT RCHY"
+  },
+  {
+    "code": "NEW WAVERLY",
+    "value": "NEW WAVERLY"
+  },
+  {
+    "code": "NEW YORK",
+    "value": "NEW YORK"
+  },
+  {
+    "code": "NEWARK",
+    "value": "NEWARK"
+  },
+  {
+    "code": "NEWBERN",
+    "value": "NEWBERN"
+  },
+  {
+    "code": "NEWBURGH",
+    "value": "NEWBURGH"
+  },
+  {
+    "code": "NEWBURYPORT",
+    "value": "NEWBURYPORT"
+  },
+  {
+    "code": "NEWNAN",
+    "value": "NEWNAN"
+  },
+  {
+    "code": "NEWPORT BEACH",
+    "value": "NEWPORT BEACH"
+  },
+  {
+    "code": "NEWTON",
+    "value": "NEWTON"
+  },
+  {
+    "code": "NICHOLASVILLE",
+    "value": "NICHOLASVILLE"
+  },
+  {
+    "code": "NIXON",
+    "value": "NIXON"
+  },
+  {
+    "code": "NOBLESVILLE",
+    "value": "NOBLESVILLE"
+  },
+  {
+    "code": "NOCONA",
+    "value": "NOCONA"
+  },
+  {
+    "code": "NORMAN",
+    "value": "NORMAN"
+  },
+  {
+    "code": "NORMANGEE",
+    "value": "NORMANGEE"
+  },
+  {
+    "code": "NORTH CANTON",
+    "value": "NORTH CANTON"
+  },
+  {
+    "code": "NORTH CHICAGO",
+    "value": "NORTH CHICAGO"
+  },
+  {
+    "code": "NORTH HUNTINGDON",
+    "value": "NORTH HUNTINGDON"
+  },
+  {
+    "code": "NORTH MIAMI BEACH",
+    "value": "NORTH MIAMI BEACH"
+  },
+  {
+    "code": "NORTH PALM BEACH",
+    "value": "NORTH PALM BEACH"
+  },
+  {
+    "code": "NORTH RICHLAND HILLS",
+    "value": "NORTH RICHLAND HILLS"
+  },
+  {
+    "code": "NORTH SALT LAKE",
+    "value": "NORTH SALT LAKE"
+  },
+  {
+    "code": "NORTHBOROUGH",
+    "value": "NORTHBOROUGH"
+  },
+  {
+    "code": "NORTHLAKE",
+    "value": "NORTHLAKE"
+  },
+  {
+    "code": "NORWOOD",
+    "value": "NORWOOD"
+  },
+  {
+    "code": "NOVATO",
+    "value": "NOVATO"
+  },
+  {
+    "code": "O FALLON",
+    "value": "O FALLON"
+  },
+  {
+    "code": "OAK POINT",
+    "value": "OAK POINT"
+  },
+  {
+    "code": "OAKDALE",
+    "value": "OAKDALE"
+  },
+  {
+    "code": "OAKLAND GDNS",
+    "value": "OAKLAND GDNS"
+  },
+  {
+    "code": "OCALA",
+    "value": "OCALA"
+  },
+  {
+    "code": "ODESSA",
+    "value": "ODESSA"
+  },
+  {
+    "code": "OKLAHOMA CITY",
+    "value": "OKLAHOMA CITY"
+  },
+  {
+    "code": "OLATHE",
+    "value": "OLATHE"
+  },
+  {
+    "code": "OLMITO",
+    "value": "OLMITO"
+  },
+  {
+    "code": "OLNEY",
+    "value": "OLNEY"
+  },
+  {
+    "code": "OMAHA",
+    "value": "OMAHA"
+  },
+  {
+    "code": "OMRO",
+    "value": "OMRO"
+  },
+  {
+    "code": "ONALASKA",
+    "value": "ONALASKA"
+  },
+  {
+    "code": "ONTARIO",
+    "value": "ONTARIO"
+  },
+  {
+    "code": "OPA LOCKA",
+    "value": "OPA LOCKA"
+  },
+  {
+    "code": "ORANGE",
+    "value": "ORANGE"
+  },
+  {
+    "code": "ORANGE CITY",
+    "value": "ORANGE CITY"
+  },
+  {
+    "code": "ORANGE GROVE",
+    "value": "ORANGE GROVE"
+  },
+  {
+    "code": "ORCHARD PARK",
+    "value": "ORCHARD PARK"
+  },
+  {
+    "code": "ORLAND PARK",
+    "value": "ORLAND PARK"
+  },
+  {
+    "code": "ORLANDO",
+    "value": "ORLANDO"
+  },
+  {
+    "code": "OSHKOSH",
+    "value": "OSHKOSH"
+  },
+  {
+    "code": "OVERLAND PARK",
+    "value": "OVERLAND PARK"
+  },
+  {
+    "code": "OVERTON",
+    "value": "OVERTON"
+  },
+  {
+    "code": "OVIEDO",
+    "value": "OVIEDO"
+  },
+  {
+    "code": "OXNARD",
+    "value": "OXNARD"
+  },
+  {
+    "code": "OZONA",
+    "value": "OZONA"
+  },
+  {
+    "code": "PACE",
+    "value": "PACE"
+  },
+  {
+    "code": "PADUCAH",
+    "value": "PADUCAH"
+  },
+  {
+    "code": "PALACIOS",
+    "value": "PALACIOS"
+  },
+  {
+    "code": "PALESTINE",
+    "value": "PALESTINE"
+  },
+  {
+    "code": "PALM BEACH GARDENS",
+    "value": "PALM BEACH GARDENS"
+  },
+  {
+    "code": "PALM HARBOR",
+    "value": "PALM HARBOR"
+  },
+  {
+    "code": "PALMHURST",
+    "value": "PALMHURST"
+  },
+  {
+    "code": "PALMVIEW",
+    "value": "PALMVIEW"
+  },
+  {
+    "code": "PAMPA",
+    "value": "PAMPA"
+  },
+  {
+    "code": "PANAMA CITY",
+    "value": "PANAMA CITY"
+  },
+  {
+    "code": "PANHANDLE",
+    "value": "PANHANDLE"
+  },
+  {
+    "code": "PANTEGO",
+    "value": "PANTEGO"
+  },
+  {
+    "code": "PAPILLION",
+    "value": "PAPILLION"
+  },
+  {
+    "code": "PARAMUS",
+    "value": "PARAMUS"
+  },
+  {
+    "code": "PARIS",
+    "value": "PARIS"
+  },
+  {
+    "code": "PARSIPPANY",
+    "value": "PARSIPPANY"
+  },
+  {
+    "code": "PASADENA",
+    "value": "PASADENA"
+  },
+  {
+    "code": "PATERSON",
+    "value": "PATERSON"
+  },
+  {
+    "code": "PEARLAND",
+    "value": "PEARLAND"
+  },
+  {
+    "code": "PEARSALL",
+    "value": "PEARSALL"
+  },
+  {
+    "code": "PECOS",
+    "value": "PECOS"
+  },
+  {
+    "code": "PENITAS",
+    "value": "PENITAS"
+  },
+  {
+    "code": "PENSACOLA",
+    "value": "PENSACOLA"
+  },
+  {
+    "code": "PEORIA",
+    "value": "PEORIA"
+  },
+  {
+    "code": "PERRYTON",
+    "value": "PERRYTON"
+  },
+  {
+    "code": "PETERSBURG",
+    "value": "PETERSBURG"
+  },
+  {
+    "code": "PFLUGERVILLE",
+    "value": "PFLUGERVILLE"
+  },
+  {
+    "code": "PHARR",
+    "value": "PHARR"
+  },
+  {
+    "code": "PHILADELPHIA",
+    "value": "PHILADELPHIA"
+  },
+  {
+    "code": "PHOENIX",
+    "value": "PHOENIX"
+  },
+  {
+    "code": "PILOT POINT",
+    "value": "PILOT POINT"
+  },
+  {
+    "code": "PINE BROOK",
+    "value": "PINE BROOK"
+  },
+  {
+    "code": "PINEHURST",
+    "value": "PINEHURST"
+  },
+  {
+    "code": "PINELLAS PARK",
+    "value": "PINELLAS PARK"
+  },
+  {
+    "code": "PINEVILLE",
+    "value": "PINEVILLE"
+  },
+  {
+    "code": "PIQUA",
+    "value": "PIQUA"
+  },
+  {
+    "code": "PITTSBURG",
+    "value": "PITTSBURG"
+  },
+  {
+    "code": "PITTSBURGH",
+    "value": "PITTSBURGH"
+  },
+  {
+    "code": "PITTSTON",
+    "value": "PITTSTON"
+  },
+  {
+    "code": "PLAINVIEW",
+    "value": "PLAINVIEW"
+  },
+  {
+    "code": "PLANO",
+    "value": "PLANO"
+  },
+  {
+    "code": "PLANTATION",
+    "value": "PLANTATION"
+  },
+  {
+    "code": "PLEASANTON",
+    "value": "PLEASANTON"
+  },
+  {
+    "code": "PLYMOUTH",
+    "value": "PLYMOUTH"
+  },
+  {
+    "code": "POLLOK",
+    "value": "POLLOK"
+  },
+  {
+    "code": "POMPANO BEACH",
+    "value": "POMPANO BEACH"
+  },
+  {
+    "code": "PONCHATOULA",
+    "value": "PONCHATOULA"
+  },
+  {
+    "code": "PONDER",
+    "value": "PONDER"
+  },
+  {
+    "code": "PORT ARANSAS",
+    "value": "PORT ARANSAS"
+  },
+  {
+    "code": "PORT ARTHUR",
+    "value": "PORT ARTHUR"
+  },
+  {
+    "code": "PORT ISABEL",
+    "value": "PORT ISABEL"
+  },
+  {
+    "code": "PORT LAVACA",
+    "value": "PORT LAVACA"
+  },
+  {
+    "code": "PORT NECHES",
+    "value": "PORT NECHES"
+  },
+  {
+    "code": "PORT ST LUCIE",
+    "value": "PORT ST LUCIE"
+  },
+  {
+    "code": "PORTER",
+    "value": "PORTER"
+  },
+  {
+    "code": "PORTLAND",
+    "value": "PORTLAND"
+  },
+  {
+    "code": "POST",
+    "value": "POST"
+  },
+  {
+    "code": "POTEET",
+    "value": "POTEET"
+  },
+  {
+    "code": "POTTSBORO",
+    "value": "POTTSBORO"
+  },
+  {
+    "code": "POULSBO",
+    "value": "POULSBO"
+  },
+  {
+    "code": "PRAIRIE VIEW",
+    "value": "PRAIRIE VIEW"
+  },
+  {
+    "code": "PRESIDIO",
+    "value": "PRESIDIO"
+  },
+  {
+    "code": "PRINCETON",
+    "value": "PRINCETON"
+  },
+  {
+    "code": "PROSPER",
+    "value": "PROSPER"
+  },
+  {
+    "code": "QUANAH",
+    "value": "QUANAH"
+  },
+  {
+    "code": "QUINLAN",
+    "value": "QUINLAN"
+  },
+  {
+    "code": "QUITMAN",
+    "value": "QUITMAN"
+  },
+  {
+    "code": "RAINSVILLE",
+    "value": "RAINSVILLE"
+  },
+  {
+    "code": "RALEIGH",
+    "value": "RALEIGH"
+  },
+  {
+    "code": "RANKIN",
+    "value": "RANKIN"
+  },
+  {
+    "code": "RAYMONDVILLE",
+    "value": "RAYMONDVILLE"
+  },
+  {
+    "code": "RED OAK",
+    "value": "RED OAK"
+  },
+  {
+    "code": "REDLANDS",
+    "value": "REDLANDS"
+  },
+  {
+    "code": "REFUGIO",
+    "value": "REFUGIO"
+  },
+  {
+    "code": "RENTON",
+    "value": "RENTON"
+  },
+  {
+    "code": "RHOME",
+    "value": "RHOME"
+  },
+  {
+    "code": "RICHARDSON",
+    "value": "RICHARDSON"
+  },
+  {
+    "code": "RICHLAND HILLS",
+    "value": "RICHLAND HILLS"
+  },
+  {
+    "code": "RICHMOND",
+    "value": "RICHMOND"
+  },
+  {
+    "code": "RIDGEFIELD PK",
+    "value": "RIDGEFIELD PK"
+  },
+  {
+    "code": "RIDGELAND",
+    "value": "RIDGELAND"
+  },
+  {
+    "code": "RIO GRANDE CITY",
+    "value": "RIO GRANDE CITY"
+  },
+  {
+    "code": "RIO RANCHO",
+    "value": "RIO RANCHO"
+  },
+  {
+    "code": "RISING STAR",
+    "value": "RISING STAR"
+  },
+  {
+    "code": "RIVER OAKS",
+    "value": "RIVER OAKS"
+  },
+  {
+    "code": "RIVERSIDE",
+    "value": "RIVERSIDE"
+  },
+  {
+    "code": "RIVERVIEW",
+    "value": "RIVERVIEW"
+  },
+  {
+    "code": "ROANOKE",
+    "value": "ROANOKE"
+  },
+  {
+    "code": "ROANOKE RAPID",
+    "value": "ROANOKE RAPID"
+  },
+  {
+    "code": "ROBINSON",
+    "value": "ROBINSON"
+  },
+  {
+    "code": "ROBSTOWN",
+    "value": "ROBSTOWN"
+  },
+  {
+    "code": "ROCHELLE PARK",
+    "value": "ROCHELLE PARK"
+  },
+  {
+    "code": "ROCHESTER",
+    "value": "ROCHESTER"
+  },
+  {
+    "code": "ROCKAWAY",
+    "value": "ROCKAWAY"
+  },
+  {
+    "code": "ROCKDALE",
+    "value": "ROCKDALE"
+  },
+  {
+    "code": "ROCKPORT",
+    "value": "ROCKPORT"
+  },
+  {
+    "code": "ROCKVILLE",
+    "value": "ROCKVILLE"
+  },
+  {
+    "code": "ROCKWALL",
+    "value": "ROCKWALL"
+  },
+  {
+    "code": "ROCKY HILL",
+    "value": "ROCKY HILL"
+  },
+  {
+    "code": "ROLLINGWOOD",
+    "value": "ROLLINGWOOD"
+  },
+  {
+    "code": "ROMA",
+    "value": "ROMA"
+  },
+  {
+    "code": "ROME",
+    "value": "ROME"
+  },
+  {
+    "code": "ROMEOVILLE",
+    "value": "ROMEOVILLE"
+  },
+  {
+    "code": "RONKONKOMA",
+    "value": "RONKONKOMA"
+  },
+  {
+    "code": "ROSEBUD",
+    "value": "ROSEBUD"
+  },
+  {
+    "code": "ROSENBERG",
+    "value": "ROSENBERG"
+  },
+  {
+    "code": "ROSHARON",
+    "value": "ROSHARON"
+  },
+  {
+    "code": "ROTAN",
+    "value": "ROTAN"
+  },
+  {
+    "code": "ROUND ROCK",
+    "value": "ROUND ROCK"
+  },
+  {
+    "code": "ROWLETT",
+    "value": "ROWLETT"
+  },
+  {
+    "code": "ROYERSFORD",
+    "value": "ROYERSFORD"
+  },
+  {
+    "code": "ROYSE CITY",
+    "value": "ROYSE CITY"
+  },
+  {
+    "code": "RUIDOSO",
+    "value": "RUIDOSO"
+  },
+  {
+    "code": "RUSK",
+    "value": "RUSK"
+  },
+  {
+    "code": "RUSTON",
+    "value": "RUSTON"
+  },
+  {
+    "code": "SACHSE",
+    "value": "SACHSE"
+  },
+  {
+    "code": "SACRAMENTO",
+    "value": "SACRAMENTO"
+  },
+  {
+    "code": "SAGINAW",
+    "value": "SAGINAW"
+  },
+  {
+    "code": "SAINT LOUIS",
+    "value": "SAINT LOUIS"
+  },
+  {
+    "code": "SAINT PETER",
+    "value": "SAINT PETER"
+  },
+  {
+    "code": "SAINT PETERSBURG",
+    "value": "SAINT PETERSBURG"
+  },
+  {
+    "code": "SALADO",
+    "value": "SALADO"
+  },
+  {
+    "code": "SALINAS",
+    "value": "SALINAS"
+  },
+  {
+    "code": "SALT LAKE CITY",
+    "value": "SALT LAKE CITY"
+  },
+  {
+    "code": "SALT LAKE CTY",
+    "value": "SALT LAKE CTY"
+  },
+  {
+    "code": "SAN ANGELO",
+    "value": "SAN ANGELO"
+  },
+  {
+    "code": "SAN ANTONIO",
+    "value": "SAN ANTONIO"
+  },
+  {
+    "code": "SAN AUGUSTINE",
+    "value": "SAN AUGUSTINE"
+  },
+  {
+    "code": "SAN BENITO",
+    "value": "SAN BENITO"
+  },
+  {
+    "code": "SAN BERNARDINO",
+    "value": "SAN BERNARDINO"
+  },
+  {
+    "code": "SAN DIEGO",
+    "value": "SAN DIEGO"
+  },
+  {
+    "code": "SAN ELIZARIO",
+    "value": "SAN ELIZARIO"
+  },
+  {
+    "code": "SAN JOSE",
+    "value": "SAN JOSE"
+  },
+  {
+    "code": "SAN JUAN",
+    "value": "SAN JUAN"
+  },
+  {
+    "code": "SAN LUIS OBISPO",
+    "value": "SAN LUIS OBISPO"
+  },
+  {
+    "code": "SAN MARCOS",
+    "value": "SAN MARCOS"
+  },
+  {
+    "code": "SAN SABA",
+    "value": "SAN SABA"
+  },
+  {
+    "code": "SANDY",
+    "value": "SANDY"
+  },
+  {
+    "code": "SANFORD",
+    "value": "SANFORD"
+  },
+  {
+    "code": "SANGER",
+    "value": "SANGER"
+  },
+  {
+    "code": "SANTA ANA",
+    "value": "SANTA ANA"
+  },
+  {
+    "code": "SANTA BARBARA",
+    "value": "SANTA BARBARA"
+  },
+  {
+    "code": "SANTA CLARA",
+    "value": "SANTA CLARA"
+  },
+  {
+    "code": "SANTA FE",
+    "value": "SANTA FE"
+  },
+  {
+    "code": "SANTA FE SPGS",
+    "value": "SANTA FE SPGS"
+  },
+  {
+    "code": "SANTA ROSA BEACH",
+    "value": "SANTA ROSA BEACH"
+  },
+  {
+    "code": "SAVANNAH",
+    "value": "SAVANNAH"
+  },
+  {
+    "code": "SAYREVILLE",
+    "value": "SAYREVILLE"
+  },
+  {
+    "code": "SCHAUMBURG",
+    "value": "SCHAUMBURG"
+  },
+  {
+    "code": "SCHERTZ",
+    "value": "SCHERTZ"
+  },
+  {
+    "code": "SCHULENBURG",
+    "value": "SCHULENBURG"
+  },
+  {
+    "code": "SCOTT",
+    "value": "SCOTT"
+  },
+  {
+    "code": "SCOTTSDALE",
+    "value": "SCOTTSDALE"
+  },
+  {
+    "code": "SEABROOK",
+    "value": "SEABROOK"
+  },
+  {
+    "code": "SEAGOVILLE",
+    "value": "SEAGOVILLE"
+  },
+  {
+    "code": "SEALY",
+    "value": "SEALY"
+  },
+  {
+    "code": "SEARCY",
+    "value": "SEARCY"
+  },
+  {
+    "code": "SEGUIN",
+    "value": "SEGUIN"
+  },
+  {
+    "code": "SELMA",
+    "value": "SELMA"
+  },
+  {
+    "code": "SEMINOLE",
+    "value": "SEMINOLE"
+  },
+  {
+    "code": "SEVEN POINTS",
+    "value": "SEVEN POINTS"
+  },
+  {
+    "code": "SEYMOUR",
+    "value": "SEYMOUR"
+  },
+  {
+    "code": "SHAMROCK",
+    "value": "SHAMROCK"
+  },
+  {
+    "code": "SHARON HILL",
+    "value": "SHARON HILL"
+  },
+  {
+    "code": "SHARONHILL",
+    "value": "SHARONHILL"
+  },
+  {
+    "code": "SHARONVILLE",
+    "value": "SHARONVILLE"
+  },
+  {
+    "code": "SHAVANO PARK",
+    "value": "SHAVANO PARK"
+  },
+  {
+    "code": "SHELBY TOWNSHIP",
+    "value": "SHELBY TOWNSHIP"
+  },
+  {
+    "code": "SHENANDOAH",
+    "value": "SHENANDOAH"
+  },
+  {
+    "code": "SHEPHERD",
+    "value": "SHEPHERD"
+  },
+  {
+    "code": "SHEPHERDSVLLE",
+    "value": "SHEPHERDSVLLE"
+  },
+  {
+    "code": "SHERMAN",
+    "value": "SHERMAN"
+  },
+  {
+    "code": "SHERWOOD",
+    "value": "SHERWOOD"
+  },
+  {
+    "code": "SHINER",
+    "value": "SHINER"
+  },
+  {
+    "code": "SHREVEPORT",
+    "value": "SHREVEPORT"
+  },
+  {
+    "code": "SILSBEE",
+    "value": "SILSBEE"
+  },
+  {
+    "code": "SILVER CITY",
+    "value": "SILVER CITY"
+  },
+  {
+    "code": "SINTON",
+    "value": "SINTON"
+  },
+  {
+    "code": "SIOUX FALLS",
+    "value": "SIOUX FALLS"
+  },
+  {
+    "code": "SLATON",
+    "value": "SLATON"
+  },
+  {
+    "code": "SLIDELL",
+    "value": "SLIDELL"
+  },
+  {
+    "code": "SMITHVILLE",
+    "value": "SMITHVILLE"
+  },
+  {
+    "code": "SMYRNA",
+    "value": "SMYRNA"
+  },
+  {
+    "code": "SNYDER",
+    "value": "SNYDER"
+  },
+  {
+    "code": "SOCORRO",
+    "value": "SOCORRO"
+  },
+  {
+    "code": "SOMERSET",
+    "value": "SOMERSET"
+  },
+  {
+    "code": "SOMERVILLE",
+    "value": "SOMERVILLE"
+  },
+  {
+    "code": "SONORA",
+    "value": "SONORA"
+  },
+  {
+    "code": "SOUR LAKE",
+    "value": "SOUR LAKE"
+  },
+  {
+    "code": "SOUTH HOUSTON",
+    "value": "SOUTH HOUSTON"
+  },
+  {
+    "code": "SOUTH PADRE ISLAND",
+    "value": "SOUTH PADRE ISLAND"
+  },
+  {
+    "code": "SOUTH RICHMOND HILL",
+    "value": "SOUTH RICHMOND HILL"
+  },
+  {
+    "code": "SOUTHAMPTON",
+    "value": "SOUTHAMPTON"
+  },
+  {
+    "code": "SOUTHAVEN",
+    "value": "SOUTHAVEN"
+  },
+  {
+    "code": "SOUTHGATE",
+    "value": "SOUTHGATE"
+  },
+  {
+    "code": "SOUTHLAKE",
+    "value": "SOUTHLAKE"
+  },
+  {
+    "code": "SPEARMAN",
+    "value": "SPEARMAN"
+  },
+  {
+    "code": "SPLENDORA",
+    "value": "SPLENDORA"
+  },
+  {
+    "code": "SPRING",
+    "value": "SPRING"
+  },
+  {
+    "code": "SPRING BRANCH",
+    "value": "SPRING BRANCH"
+  },
+  {
+    "code": "SPRING HILL",
+    "value": "SPRING HILL"
+  },
+  {
+    "code": "SPRINGTOWN",
+    "value": "SPRINGTOWN"
+  },
+  {
+    "code": "SPRINGVILLE",
+    "value": "SPRINGVILLE"
+  },
+  {
+    "code": "SPUR",
+    "value": "SPUR"
+  },
+  {
+    "code": "ST LOUIS",
+    "value": "ST LOUIS"
+  },
+  {
+    "code": "ST PAUL",
+    "value": "ST PAUL"
+  },
+  {
+    "code": "ST PETERSBURG",
+    "value": "ST PETERSBURG"
+  },
+  {
+    "code": "STAFFORD",
+    "value": "STAFFORD"
+  },
+  {
+    "code": "STAMFORD",
+    "value": "STAMFORD"
+  },
+  {
+    "code": "STANTON",
+    "value": "STANTON"
+  },
+  {
+    "code": "STARBASE",
+    "value": "STARBASE"
+  },
+  {
+    "code": "STARKVILLE",
+    "value": "STARKVILLE"
+  },
+  {
+    "code": "STATEN ISLAND",
+    "value": "STATEN ISLAND"
+  },
+  {
+    "code": "STEPHENVILLE",
+    "value": "STEPHENVILLE"
+  },
+  {
+    "code": "STERLING",
+    "value": "STERLING"
+  },
+  {
+    "code": "STRATFORD",
+    "value": "STRATFORD"
+  },
+  {
+    "code": "STROUDSBURG",
+    "value": "STROUDSBURG"
+  },
+  {
+    "code": "SUGAR LAND",
+    "value": "SUGAR LAND"
+  },
+  {
+    "code": "SUGARLAND",
+    "value": "SUGARLAND"
+  },
+  {
+    "code": "SULPHUR SPGS",
+    "value": "SULPHUR SPGS"
+  },
+  {
+    "code": "SULPHUR SPRINGS",
+    "value": "SULPHUR SPRINGS"
+  },
+  {
+    "code": "SUNNYVALE",
+    "value": "SUNNYVALE"
+  },
+  {
+    "code": "SUNRISE",
+    "value": "SUNRISE"
+  },
+  {
+    "code": "SUPERIOR",
+    "value": "SUPERIOR"
+  },
+  {
+    "code": "SUWANEE",
+    "value": "SUWANEE"
+  },
+  {
+    "code": "SWEDESBORO",
+    "value": "SWEDESBORO"
+  },
+  {
+    "code": "SWEENY",
+    "value": "SWEENY"
+  },
+  {
+    "code": "SWEETWATER",
+    "value": "SWEETWATER"
+  },
+  {
+    "code": "SYRACUSE",
+    "value": "SYRACUSE"
+  },
+  {
+    "code": "TAHOKA",
+    "value": "TAHOKA"
+  },
+  {
+    "code": "TAMPA",
+    "value": "TAMPA"
+  },
+  {
+    "code": "TATUM",
+    "value": "TATUM"
+  },
+  {
+    "code": "TAYLOR",
+    "value": "TAYLOR"
+  },
+  {
+    "code": "TEMECULA",
+    "value": "TEMECULA"
+  },
+  {
+    "code": "TEMPE",
+    "value": "TEMPE"
+  },
+  {
+    "code": "TEMPLE",
+    "value": "TEMPLE"
+  },
+  {
+    "code": "TERRELL",
+    "value": "TERRELL"
+  },
+  {
+    "code": "TEXARKANA",
+    "value": "TEXARKANA"
+  },
+  {
+    "code": "TEXAS CITY",
+    "value": "TEXAS CITY"
+  },
+  {
+    "code": "THE COLONY",
+    "value": "THE COLONY"
+  },
+  {
+    "code": "THE WOODLANDS",
+    "value": "THE WOODLANDS"
+  },
+  {
+    "code": "THREE RIVERS",
+    "value": "THREE RIVERS"
+  },
+  {
+    "code": "THROCKMORTON",
+    "value": "THROCKMORTON"
+  },
+  {
+    "code": "TILDEN",
+    "value": "TILDEN"
+  },
+  {
+    "code": "TIMPSON",
+    "value": "TIMPSON"
+  },
+  {
+    "code": "TIOGA",
+    "value": "TIOGA"
+  },
+  {
+    "code": "TOLLESON",
+    "value": "TOLLESON"
+  },
+  {
+    "code": "TOMBALL",
+    "value": "TOMBALL"
+  },
+  {
+    "code": "TORRANCE",
+    "value": "TORRANCE"
+  },
+  {
+    "code": "TOTOWA",
+    "value": "TOTOWA"
+  },
+  {
+    "code": "TRINITY",
+    "value": "TRINITY"
+  },
+  {
+    "code": "TROPHY CLUB",
+    "value": "TROPHY CLUB"
+  },
+  {
+    "code": "TROY",
+    "value": "TROY"
+  },
+  {
+    "code": "TUCSON",
+    "value": "TUCSON"
+  },
+  {
+    "code": "TULIA",
+    "value": "TULIA"
+  },
+  {
+    "code": "TULSA",
+    "value": "TULSA"
+  },
+  {
+    "code": "TWIN FALLS",
+    "value": "TWIN FALLS"
+  },
+  {
+    "code": "TWINSBURG",
+    "value": "TWINSBURG"
+  },
+  {
+    "code": "TYLER",
+    "value": "TYLER"
+  },
+  {
+    "code": "UNCASVILLE",
+    "value": "UNCASVILLE"
+  },
+  {
+    "code": "UNION CITY",
+    "value": "UNION CITY"
+  },
+  {
+    "code": "UNIVERSAL CITY",
+    "value": "UNIVERSAL CITY"
+  },
+  {
+    "code": "UNIVERSAL CTY",
+    "value": "UNIVERSAL CTY"
+  },
+  {
+    "code": "UNIVERSITY PARK",
+    "value": "UNIVERSITY PARK"
+  },
+  {
+    "code": "UVALDE",
+    "value": "UVALDE"
+  },
+  {
+    "code": "VALDOSTA",
+    "value": "VALDOSTA"
+  },
+  {
+    "code": "VALENCIA",
+    "value": "VALENCIA"
+  },
+  {
+    "code": "VALRICO",
+    "value": "VALRICO"
+  },
+  {
+    "code": "VAN",
+    "value": "VAN"
+  },
+  {
+    "code": "VAN ALSTYNE",
+    "value": "VAN ALSTYNE"
+  },
+  {
+    "code": "VAN HORN",
+    "value": "VAN HORN"
+  },
+  {
+    "code": "VAN NUYS",
+    "value": "VAN NUYS"
+  },
+  {
+    "code": "VENUS",
+    "value": "VENUS"
+  },
+  {
+    "code": "VERNON",
+    "value": "VERNON"
+  },
+  {
+    "code": "VICKSBURG",
+    "value": "VICKSBURG"
+  },
+  {
+    "code": "VICTOR",
+    "value": "VICTOR"
+  },
+  {
+    "code": "VICTORIA",
+    "value": "VICTORIA"
+  },
+  {
+    "code": "VIDOR",
+    "value": "VIDOR"
+  },
+  {
+    "code": "VILLAGE OF BEE CAVES",
+    "value": "VILLAGE OF BEE CAVES"
+  },
+  {
+    "code": "VIRGINIA BCH",
+    "value": "VIRGINIA BCH"
+  },
+  {
+    "code": "W SACRAMENTO",
+    "value": "W SACRAMENTO"
+  },
+  {
+    "code": "WACO",
+    "value": "WACO"
+  },
+  {
+    "code": "WAKE VILLAGE",
+    "value": "WAKE VILLAGE"
+  },
+  {
+    "code": "WALLER",
+    "value": "WALLER"
+  },
+  {
+    "code": "WALTHAM",
+    "value": "WALTHAM"
+  },
+  {
+    "code": "WARREN",
+    "value": "WARREN"
+  },
+  {
+    "code": "WARRENDALE",
+    "value": "WARRENDALE"
+  },
+  {
+    "code": "WARRENTON",
+    "value": "WARRENTON"
+  },
+  {
+    "code": "WARRINGTON",
+    "value": "WARRINGTON"
+  },
+  {
+    "code": "WASHINGTON",
+    "value": "WASHINGTON"
+  },
+  {
+    "code": "WASHINGTON PARK",
+    "value": "WASHINGTON PARK"
+  },
+  {
+    "code": "WASKOM",
+    "value": "WASKOM"
+  },
+  {
+    "code": "WATAUGA",
+    "value": "WATAUGA"
+  },
+  {
+    "code": "WAXAHACHIE",
+    "value": "WAXAHACHIE"
+  },
+  {
+    "code": "WEATHERFORD",
+    "value": "WEATHERFORD"
+  },
+  {
+    "code": "WEBSTER",
+    "value": "WEBSTER"
+  },
+  {
+    "code": "WEIMAR",
+    "value": "WEIMAR"
+  },
+  {
+    "code": "WELLINGTON",
+    "value": "WELLINGTON"
+  },
+  {
+    "code": "WESLACO",
+    "value": "WESLACO"
+  },
+  {
+    "code": "WESLEY CHAPEL",
+    "value": "WESLEY CHAPEL"
+  },
+  {
+    "code": "WEST",
+    "value": "WEST"
+  },
+  {
+    "code": "WEST CHESTER",
+    "value": "WEST CHESTER"
+  },
+  {
+    "code": "WEST COLUMBIA",
+    "value": "WEST COLUMBIA"
+  },
+  {
+    "code": "WEST HOLLYWOOD",
+    "value": "WEST HOLLYWOOD"
+  },
+  {
+    "code": "WEST JORDAN",
+    "value": "WEST JORDAN"
+  },
+  {
+    "code": "WEST LAKE HILLS",
+    "value": "WEST LAKE HILLS"
+  },
+  {
+    "code": "WEST MONROE",
+    "value": "WEST MONROE"
+  },
+  {
+    "code": "WEST ORANGE",
+    "value": "WEST ORANGE"
+  },
+  {
+    "code": "WEST PALM BCH",
+    "value": "WEST PALM BCH"
+  },
+  {
+    "code": "WEST PALM BEACH",
+    "value": "WEST PALM BEACH"
+  },
+  {
+    "code": "WEST VALLEY CTY",
+    "value": "WEST VALLEY CTY"
+  },
+  {
+    "code": "WESTBURY",
+    "value": "WESTBURY"
+  },
+  {
+    "code": "WESTLAKE",
+    "value": "WESTLAKE"
+  },
+  {
+    "code": "WESTLAKE HILLS",
+    "value": "WESTLAKE HILLS"
+  },
+  {
+    "code": "WESTLAKE VILLAGE",
+    "value": "WESTLAKE VILLAGE"
+  },
+  {
+    "code": "WESTMINSTER",
+    "value": "WESTMINSTER"
+  },
+  {
+    "code": "WESTWORTH VILLAGE",
+    "value": "WESTWORTH VILLAGE"
+  },
+  {
+    "code": "WHARTON",
+    "value": "WHARTON"
+  },
+  {
+    "code": "WHEELER",
+    "value": "WHEELER"
+  },
+  {
+    "code": "WHITE OAK",
+    "value": "WHITE OAK"
+  },
+  {
+    "code": "WHITEHOUSE",
+    "value": "WHITEHOUSE"
+  },
+  {
+    "code": "WHITESBORO",
+    "value": "WHITESBORO"
+  },
+  {
+    "code": "WHITESTOWN",
+    "value": "WHITESTOWN"
+  },
+  {
+    "code": "WHITEWRIGHT",
+    "value": "WHITEWRIGHT"
+  },
+  {
+    "code": "WHITNEY",
+    "value": "WHITNEY"
+  },
+  {
+    "code": "WICHITA",
+    "value": "WICHITA"
+  },
+  {
+    "code": "WICHITA FALLS",
+    "value": "WICHITA FALLS"
+  },
+  {
+    "code": "WILKES-BARRE",
+    "value": "WILKES-BARRE"
+  },
+  {
+    "code": "WILLIS",
+    "value": "WILLIS"
+  },
+  {
+    "code": "WILLOW PARK",
+    "value": "WILLOW PARK"
+  },
+  {
+    "code": "WILLS POINT",
+    "value": "WILLS POINT"
+  },
+  {
+    "code": "WILTON MANORS",
+    "value": "WILTON MANORS"
+  },
+  {
+    "code": "WIMBERLEY",
+    "value": "WIMBERLEY"
+  },
+  {
+    "code": "WINDCREST",
+    "value": "WINDCREST"
+  },
+  {
+    "code": "WINDSOR",
+    "value": "WINDSOR"
+  },
+  {
+    "code": "WINNIE",
+    "value": "WINNIE"
+  },
+  {
+    "code": "WINNSBORO",
+    "value": "WINNSBORO"
+  },
+  {
+    "code": "WINSTON SALEM",
+    "value": "WINSTON SALEM"
+  },
+  {
+    "code": "WINTER HAVEN",
+    "value": "WINTER HAVEN"
+  },
+  {
+    "code": "WINTER PARK",
+    "value": "WINTER PARK"
+  },
+  {
+    "code": "WINTER SPGS",
+    "value": "WINTER SPGS"
+  },
+  {
+    "code": "WINTERS",
+    "value": "WINTERS"
+  },
+  {
+    "code": "WIXOM",
+    "value": "WIXOM"
+  },
+  {
+    "code": "WOOD DALE",
+    "value": "WOOD DALE"
+  },
+  {
+    "code": "WOODLAND PARK",
+    "value": "WOODLAND PARK"
+  },
+  {
+    "code": "WOODRIDGE",
+    "value": "WOODRIDGE"
+  },
+  {
+    "code": "WOODVILLE",
+    "value": "WOODVILLE"
+  },
+  {
+    "code": "WOODWAY",
+    "value": "WOODWAY"
+  },
+  {
+    "code": "WORCESTER",
+    "value": "WORCESTER"
+  },
+  {
+    "code": "WORLAND",
+    "value": "WORLAND"
+  },
+  {
+    "code": "WYCKOFF",
+    "value": "WYCKOFF"
+  },
+  {
+    "code": "WYLIE",
+    "value": "WYLIE"
+  },
+  {
+    "code": "WYOMING",
+    "value": "WYOMING"
+  },
+  {
+    "code": "YARDLEY",
+    "value": "YARDLEY"
+  },
+  {
+    "code": "YOAKUM",
+    "value": "YOAKUM"
+  },
+  {
+    "code": "YORKTOWN",
+    "value": "YORKTOWN"
+  },
+  {
+    "code": "YOUNGTOWN",
+    "value": "YOUNGTOWN"
+  },
+  {
+    "code": "YPSILANTI",
+    "value": "YPSILANTI"
+  },
+  {
+    "code": "ZAPATA",
+    "value": "ZAPATA"
+  },
+  {
+    "code": "ZEPHYRHILLS",
+    "value": "ZEPHYRHILLS"
+  }
+]

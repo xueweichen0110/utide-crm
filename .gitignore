@@ -1,64 +1,38 @@
-# Python virtual environment
-.venv/
-venv/
-node_modules/
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
 
-# Environment variables / secrets
-.env
-.private/
-data/mail_signatures/
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+*.iws
+*.iml
+*.ipr
 
-# Python cache
-__pycache__/
-*.py[cod]
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
 
-# macOS
-.DS_Store
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
 
-# IDE
-.idea/
+### VS Code ###
 .vscode/
 
-# Database backups / data
-*.dump
-*.backup
-*.sql.gz
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.backup-*
-
-logs/
-data/apc_*.csv
-data/*checkpoint*.json
-data/wecom_email_signature.*
-
-# Local secrets / environment backups
-.env
-.env.*
-!.env.example
-.env.save
-
-# Python environments
-.venv/
-venv/
-.venv_py39_backup/
-
-# Node dependencies
-node_modules/
-
-# Local backups
-*.bak
-
-# Runtime / local data
-data/
-*.log
-
-# Local test exports
-fda_503b_test.csv
-
-# macOS
+### Mac OS ###
 .DS_Store
