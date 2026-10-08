@@ -15,11 +15,7 @@ PID_FILE = LOG_DIR / "supervisor.pid"
 
 
 def get_python():
-    if os.name == "nt":
-        p = ROOT / ".venv" / "Scripts" / "python.exe"
-    else:
-        p = ROOT / ".venv" / "bin" / "python"
-    return str(p if p.exists() else sys.executable)
+    return os.getenv("PYTHON_EXECUTABLE") or sys.executable
 
 
 def main():

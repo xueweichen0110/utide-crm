@@ -457,9 +457,10 @@
   "mcp": {
     "servers": {
       "utide-crm": {
-        "command": "/Users/YOUR_USERNAME/utide-crm-poc/.venv/bin/python",
+        "command": "docker",
         "args": [
-          "/Users/YOUR_USERNAME/utide-crm-poc/mcp/crm_server.py"
+          "compose", "--project-directory", "/ABSOLUTE/PATH/utide-crm-poc",
+          "exec", "-T", "api", "python", "mcp/crm_server.py"
         ],
         "toolFilter": {
           "include": [

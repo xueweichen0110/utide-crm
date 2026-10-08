@@ -68,7 +68,7 @@ async function drainNotifications() {
         msgtype: 'markdown', markdown: { content: message },
       }),
       async () => {
-        const { stdout } = await execFileAsync(path.resolve('.venv/bin/python'),
+        const { stdout } = await execFileAsync(process.env.PYTHON_EXECUTABLE || 'python3',
           ['scripts/notification_recipients.py'],
           { env: { ...process.env, PYTHONPATH: '.', PYTHONDONTWRITEBYTECODE: '1' }, timeout: 15000 });
         return JSON.parse(stdout);

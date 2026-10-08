@@ -1,0 +1,22 @@
+# Reuse an existing database without starting the bundled PostgreSQL service.
+x-external-db: &external-db
+  DB_HOST: ${DOCKER_DB_HOST:-host.docker.internal}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-${POSTGRES_DB:?Set database credentials}}
+  DB_USER: ${DB_USER:-${POSTGRES_USER:?Set database credentials}}
+  DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:?Set database credentials}}
+
+services:
+  postgres:
+    profiles: ["bundled-db"]
+  api:
+    environment: *external-db
+    depends_on: !reset {}
+  scheduler:
+    environment: *external-db
+    depends_on: !reset {}
+  mail-setup:
+    environment: *external-db
+    depends_on: !reset {}
+  wecom-bot:
+    environment: *external-db

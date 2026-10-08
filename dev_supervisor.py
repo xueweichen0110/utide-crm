@@ -29,11 +29,7 @@ WATCH_INTERVAL = 1
 
 
 def python_exec():
-    if os.name == "nt":
-        p = ROOT / ".venv" / "Scripts" / "python.exe"
-    else:
-        p = ROOT / ".venv" / "bin" / "python"
-    return str(p if p.exists() else sys.executable)
+    return os.getenv("PYTHON_EXECUTABLE") or sys.executable
 
 
 def save_pid(path, pid):
