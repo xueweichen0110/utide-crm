@@ -12,6 +12,7 @@ import java.util.Date;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Customer implements Serializable {
 
+    private Long id;
     private String customerId;
     private String customerName;
     private String customerType;
@@ -34,6 +35,14 @@ public class Customer implements Serializable {
     private String contact;
     private String businessProfile;
     private String wecomRecordId;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
 
     public String getCustomerName() {
         return customerName;

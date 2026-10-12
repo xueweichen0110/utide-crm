@@ -1,16 +1,13 @@
 package com.utidebio.services;
 
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONPObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.utidebio.bean.Customer;
-import com.utidebio.bean.WechatBean;
+import com.utidebio.bean.WechatDataBean;
 import com.utidebio.db.mapper.CustomerMapper;
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import okhttp3.*;
 import org.springframework.stereotype.Service;
@@ -87,9 +84,9 @@ public class WechatSyncService {
         customerLambdaQueryWrapper.isNull(Customer::getWecomRecordId);
 
         List<Customer> customers = customerMapper.selectList(customerLambdaQueryWrapper);
-        WechatBean wechatBean = new WechatBean();
+        WechatDataBean wechatDataBean = new WechatDataBean();
         List<Map<String, Map<String, Object>>> valueList = new ArrayList<>();
-        wechatBean.setAdd_records(valueList);
+        wechatDataBean.setAdd_records(valueList);
         for (int i = 0; i < customers.size(); i++) {
 
             Customer customer = customers.get(i);
@@ -115,7 +112,7 @@ public class WechatSyncService {
             if ((i+1) % 50 == 0 || i == customers.size()-1) {
 
                 MediaType JSON = MediaType.get("application/json; charset=utf-8");
-                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatBean), JSON);
+                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatDataBean), JSON);
 
                 Request request = new Request.Builder()
                         .url(DETAIL_URL_TPL)
@@ -169,7 +166,7 @@ public class WechatSyncService {
         }
     }
 
-    @PostConstruct
+//    @PostConstruct
     public void updateDataToWechat() throws JsonProcessingException {
 
         init();
@@ -177,9 +174,9 @@ public class WechatSyncService {
         LambdaQueryWrapper<Customer> customerLambdaQueryWrapper = new LambdaQueryWrapper<>();
         customerLambdaQueryWrapper.eq(Customer::getSyncWechat, true);
         List<Customer> customers = customerMapper.selectList(customerLambdaQueryWrapper);
-        WechatBean wechatBean = new WechatBean();
+        WechatDataBean wechatDataBean = new WechatDataBean();
         List<Map<String, Object>> valueList = new ArrayList<>();
-        wechatBean.setUpdate_records(valueList);
+        wechatDataBean.setUpdate_records(valueList);
         for (int i = 0; i < customers.size(); i++) {
 
             Customer customer = customers.get(i);
@@ -198,7 +195,7 @@ public class WechatSyncService {
             if ((i+1) % 30 == 0 || i == customers.size()-1) {
 //            System.out.println(objectMapper.writeValueAsString(wechatBean));
                 MediaType JSON = MediaType.get("application/json; charset=utf-8");
-                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatBean), JSON);
+                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatDataBean), JSON);
                 DETAIL_URL_TPL = DETAIL_URL_TPL + "&debug=1";
                 Request request = new Request.Builder()
                         .url(DETAIL_URL_TPL)
@@ -246,9 +243,9 @@ public class WechatSyncService {
     public void testAdd() throws JsonProcessingException {
 
         init();
-        WechatBean wechatBean = new WechatBean();
+        WechatDataBean wechatDataBean = new WechatDataBean();
         List<Map<String, Map<String, Object>>> valueList = new ArrayList<>();
-        wechatBean.setAdd_records(valueList);
+        wechatDataBean.setAdd_records(valueList);
             Map<String, Map<String, Object>> values = new HashMap<>();
             valueList.add(values);
 
@@ -288,7 +285,7 @@ public class WechatSyncService {
 
 
                 MediaType JSON = MediaType.get("application/json; charset=utf-8");
-                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatBean), JSON);
+                RequestBody body = RequestBody.create(objectMapper.writeValueAsString(wechatDataBean), JSON);
 
                 Request request = new Request.Builder()
                         .url(DETAIL_URL_TPL)
