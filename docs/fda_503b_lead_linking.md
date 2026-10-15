@@ -23,13 +23,13 @@
 ## 逐步运行
 
 ```bash
-python run_fda_503b_lead_linking.py
-python run_fda_503b_lead_linking.py --facility-id 1
-python run_fda_503b_lead_linking.py --facility-id 1 --apply
-python run_fda_503b_lead_linking.py --limit 5
-python run_fda_503b_lead_linking.py --limit 5 --apply
-python run_fda_503b_lead_linking.py --all
-python run_fda_503b_lead_linking.py --all --apply
+python scripts/run_fda_503b_lead_linking.py
+python scripts/run_fda_503b_lead_linking.py --facility-id 1
+python scripts/run_fda_503b_lead_linking.py --facility-id 1 --apply
+python scripts/run_fda_503b_lead_linking.py --limit 5
+python scripts/run_fda_503b_lead_linking.py --limit 5 --apply
+python scripts/run_fda_503b_lead_linking.py --all
+python scripts/run_fda_503b_lead_linking.py --all --apply
 ```
 
 确认单条关联和复选框正确后再扩大。limit 按 FDA id 排序选择前 N 条，包括已关联记录，可用于重复运行验证。

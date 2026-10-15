@@ -29,7 +29,8 @@ with TemporaryDirectory() as d, patch.object(setup, 'PRIVATE', Path(d) / 'store'
     saved = setup.saved_account('QiGang')
     assert saved['password'] == 'test-only-secret'
     assert b'test-only-secret' not in (Path(d) / 'store/QiGang.enc').read_bytes()
-    assert (Path(d) / 'store/QiGang.enc').stat().st_mode & 0o777 == 0o600
+    if os.name != 'nt':  # Windows uses ACLs, not POSIX permission bits.
+        assert (Path(d) / 'store/QiGang.enc').stat().st_mode & 0o777 == 0o600
     assert '<script>' not in setup.signature_pair('QiGang')[1]
     try:
         setup.token_actor(second)

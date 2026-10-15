@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-spec=importlib.util.spec_from_file_location('batch', ROOT / 'batch_score_leads.py')
+spec=importlib.util.spec_from_file_location('batch', ROOT / 'scripts' / 'batch_score_leads.py')
 b=importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
 
 class Tests(unittest.TestCase):
@@ -77,7 +77,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(client.chat.completions.create.call_args.kwargs['model'],'configured-model')
 
     def test_zero_counts_as_scored(self):
-        self.assertIn('ai_value_potential_score IS NULL',Path(ROOT / 'batch_score_leads.py').read_text())
+        self.assertIn('ai_value_potential_score IS NULL',Path(ROOT / 'scripts' / 'batch_score_leads.py').read_text())
     def test_sync_filter(self):
         tree=ast.parse(Path(ROOT / 'app/sync_engine.py').read_text())
         fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='sync_lead_screening_results')

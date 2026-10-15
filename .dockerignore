@@ -2,6 +2,7 @@
 .venv*
 venv
 node_modules
+**/node_modules
 .env*
 !.env.example
 .private
@@ -16,4 +17,4 @@ __pycache__
 *.bak
 *.sql.gz
 .DS_Store
-openclaw-handoff
+非核心项目代码

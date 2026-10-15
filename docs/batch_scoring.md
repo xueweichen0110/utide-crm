@@ -3,10 +3,10 @@
 Run from the project directory:
 
 ```sh
-python batch_score_leads.py --limit 5
-python batch_score_leads.py --limit 5 --ai
-python batch_score_leads.py --all --ai --only-unscored
-python batch_score_leads.py --all --ai --apply
+python scripts/batch_score_leads.py --limit 5
+python scripts/batch_score_leads.py --limit 5 --ai
+python scripts/batch_score_leads.py --all --ai --only-unscored
+python scripts/batch_score_leads.py --all --ai --apply
 ```
 
 Default is dry-run: no PostgreSQL updates or WeCom sync. `--ai` can still incur

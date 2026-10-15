@@ -26,6 +26,15 @@ def main():
         assert jobs["intelligence_job"].coalesce is True
         assert "hour='8,20'" in str(jobs["intelligence_job"].trigger)
 
+        isolated, *_ = scheduler_service.build_scheduler(mode="intelligence")
+        assert {job.id for job in isolated.get_jobs()} == {"intelligence_job"}
+        try:
+            scheduler_service.build_scheduler(mode="invalid")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unknown scheduler mode should fail")
+
         os.environ["MARKET_INTELLIGENCE_HOURS"] = "25"
         try:
             scheduler_service._intelligence_hours()
