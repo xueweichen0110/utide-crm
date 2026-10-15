@@ -12,6 +12,9 @@ x-crm: &crm
     DB_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD or POSTGRES_PASSWORD}}
     PYTHON_EXECUTABLE: /usr/local/bin/python
     LOCAL_AGENT_API_URL: http://api:8000/api/agent/chat
+    UTIDE_API_ORIGIN: http://api:8000
+    UTIDE_BRIDGE_KEY_PATH: /app/.private/access_control/bridge.key
+    UTIDE_TRUSTED_BRIDGE_NETWORKS: ${UTIDE_TRUSTED_BRIDGE_NETWORKS:-127.0.0.1/32,::1/128}
   volumes:
     - ./logs:/app/logs
     - ./data:/app/data

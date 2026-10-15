@@ -17,6 +17,8 @@ def connect(): return psycopg.connect(**DB_CONFIG,options=f'-c search_path={SCHE
 class AccessAPITest(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
+  if os.getenv('UTIDE_ALLOW_DB_TESTS') != '1' or not (DB_CONFIG.get('dbname') or '').endswith(('_dev','_test')):
+   raise unittest.SkipTest('Set UTIDE_ALLOW_DB_TESTS=1 and use a dedicated *_dev or *_test database')
   cls.stack=ExitStack()
   with psycopg.connect(**DB_CONFIG,autocommit=True) as c:
    c.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(SCHEMA)))

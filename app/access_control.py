@@ -6,6 +6,8 @@ Identity is supplied only by the plugin's runtime sender context, not model args
 from dataclasses import dataclass
 import hashlib
 import hmac
+import ipaddress
+import os
 import secrets
 import time
 from pathlib import Path
@@ -19,7 +21,31 @@ KEY_PATH = Path(__file__).resolve().parents[1] / '.private' / 'access_control' /
 
 def bridge_key():
     # Provisioned at installation, never generated during requests.
-    return KEY_PATH.read_bytes().strip()
+    path = Path(os.getenv('UTIDE_BRIDGE_KEY_PATH') or KEY_PATH)
+    if not path.is_absolute():
+        raise ValueError('Bridge key path must be absolute')
+    key = path.read_bytes().strip()
+    if not key:
+        raise ValueError('Bridge key must not be empty')
+    return key
+
+
+def trusted_bridge_peer(host):
+    """Allow explicit private peers; forwarding headers never establish trust."""
+    configured = os.getenv('UTIDE_TRUSTED_BRIDGE_NETWORKS')
+    raw = configured if configured is not None else '127.0.0.1/32,::1/128'
+    private_ranges = [ipaddress.ip_network(value) for value in
+                      ('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
+                       '192.168.0.0/16', '::1/128', 'fc00::/7')]
+    try:
+        peer = ipaddress.ip_address(host)
+        networks = [ipaddress.ip_network(value.strip()) for value in raw.split(',')]
+        if not all(any(network.version == allowed.version and network.subnet_of(allowed)
+                       for allowed in private_ranges) for network in networks):
+            return False
+        return any(peer in network for network in networks)
+    except (ValueError, TypeError):
+        return False
 
 
 @dataclass(frozen=True)
@@ -82,7 +108,7 @@ async def authenticate(request: Request):
     chat = h.get('x-utide-chat','')
     request.state.audit_actor = None
     request.state.request_id = secrets.token_hex(16)
-    if not request.client or request.client.host not in ('127.0.0.1','::1'):
+    if not request.client or not trusted_bridge_peer(request.client.host):
         raise HTTPException(401, '仅允许可信机器人传输')
     if not actor or len(actor)>128 or len(nonce)!=32 or not nonce.isalnum():
         raise HTTPException(401, '缺少可信发送人身份')

@@ -1,0 +1,66 @@
+# Standalone development stack; do not merge with production Compose files.
+name: utide-dev
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: utide_dev
+      POSTGRES_USER: utide_dev
+      POSTGRES_PASSWORD: development-only
+    ports:
+      - "127.0.0.1:${UTIDE_DEV_DB_PORT:-15432}:5432"
+    volumes:
+      - dev_postgres:/var/lib/postgresql/data
+      - ./database:/workspace/database:ro
+      - ./sql:/workspace/sql:ro
+      - ./dev/init.sql:/docker-entrypoint-initdb.d/010-utide-dev.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U utide_dev -d utide_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [dev]
+
+  api:
+    build:
+      context: .
+      dockerfile: dev/Dockerfile
+    environment:
+      PYTHON_DOTENV_DISABLED: "1"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: utide_dev
+      DB_USER: utide_dev
+      DB_PASSWORD: development-only
+      PYTHON_EXECUTABLE: /usr/local/bin/python
+      UTIDE_API_ORIGIN: http://api:8000
+      UTIDE_BRIDGE_KEY_PATH: /run/utide-dev/bridge.key
+      UTIDE_TRUSTED_BRIDGE_NETWORKS: "127.0.0.1/32,::1/128,${UTIDE_DEV_SUBNET:-172.30.75.0/24}"
+    volumes:
+      - dev_private:/app/.private
+      - dev_logs:/app/logs
+      - dev_data:/app/data
+      - ./dev/bridge.key:/run/utide-dev/bridge.key:ro
+    ports:
+      - "127.0.0.1:${UTIDE_DEV_API_PORT:-18000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "scripts/docker_healthcheck.py"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [dev]
+
+networks:
+  dev:
+    ipam:
+      config:
+        - subnet: ${UTIDE_DEV_SUBNET:-172.30.75.0/24}
+
+volumes:
+  dev_postgres:
+  dev_private:
+  dev_logs:
+  dev_data:

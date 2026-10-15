@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import logging
@@ -249,7 +250,9 @@ def _intelligence_hours():
     return hours
 
 
-def build_scheduler():
+def build_scheduler(mode="all"):
+    if mode not in ("all", "intelligence"):
+        raise ValueError("Unknown scheduler mode")
     timezone_name = os.getenv("SCHEDULER_TIMEZONE", "Asia/Shanghai")
     timezone = ZoneInfo(timezone_name)
     # These jobs redirect process-wide stdout and share the same database. A single
@@ -258,16 +261,18 @@ def build_scheduler():
         timezone=timezone,
         executors={"default": ThreadPoolExecutor(max_workers=1)},
     )
-    sync_seconds = max(10, int(os.getenv("CRM_SYNC_INTERVAL_SECONDS", "900")))
-    scheduler.add_job(
-        sync_job,
-        "interval",
-        seconds=sync_seconds,
-        id="sync_job",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
+    sync_seconds = 0
+    if mode == "all":
+        sync_seconds = max(10, int(os.getenv("CRM_SYNC_INTERVAL_SECONDS", "900")))
+        scheduler.add_job(
+            sync_job,
+            "interval",
+            seconds=sync_seconds,
+            id="sync_job",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
     hours = _intelligence_hours()
     scheduler.add_job(
         intelligence_job,
@@ -280,34 +285,43 @@ def build_scheduler():
         coalesce=True,
         misfire_grace_time=30 * 60,
     )
-    monitor_minutes = max(
-        5, int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "60"))
-    )
-    scheduler.add_job(
-        email_reply_monitor_job,
-        "interval",
-        minutes=monitor_minutes,
-        id="email_reply_monitor_job",
-        replace_existing=True,
-        next_run_time=datetime.now(timezone) + timedelta(seconds=10),
-        max_instances=1,
-        coalesce=True,
-    )
+    monitor_minutes = 0
+    if mode == "all":
+        monitor_minutes = max(
+            5, int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "60"))
+        )
+        scheduler.add_job(
+            email_reply_monitor_job,
+            "interval",
+            minutes=monitor_minutes,
+            id="email_reply_monitor_job",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone) + timedelta(seconds=10),
+            max_instances=1,
+            coalesce=True,
+        )
     return scheduler, sync_seconds, hours, monitor_minutes, timezone_name
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("all", "intelligence"), default="all")
+    args = parser.parse_args()
     clean_old_logs()
-    scheduler, sync_seconds, hours, monitor_minutes, timezone_name = build_scheduler()
+    scheduler, sync_seconds, hours, monitor_minutes, timezone_name = build_scheduler(args.mode)
     scheduler.start()
-    logger.info(
-        "Scheduler 启动：CRM sync 每 %d 秒；市场情报每天 %s；"
-        "邮箱监控每 %d 分钟；时区 %s。",
-        sync_seconds,
-        ",".join(f"{hour:02d}:00" for hour in hours),
-        monitor_minutes,
-        timezone_name,
-    )
+    if args.mode == "intelligence":
+        logger.info("市场情报独立调度启动：每天 %s；时区 %s。",
+                    ",".join(f"{hour:02d}:00" for hour in hours), timezone_name)
+    else:
+        logger.info(
+            "Scheduler 启动：CRM sync 每 %d 秒；市场情报每天 %s；"
+            "邮箱监控每 %d 分钟；时区 %s。",
+            sync_seconds,
+            ",".join(f"{hour:02d}:00" for hour in hours),
+            monitor_minutes,
+            timezone_name,
+        )
     try:
         while not STOP_FLAG.exists():
             time.sleep(1)

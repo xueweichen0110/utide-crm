@@ -10,4 +10,4 @@ RUN pip install --no-cache-dir -r requirements.txt && npm ci --omit=dev
 COPY . .
 RUN mkdir -p logs data .private
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]

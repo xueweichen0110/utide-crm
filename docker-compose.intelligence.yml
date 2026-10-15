@@ -1,0 +1,15 @@
+# Add after the base/external-db/server-network files. Start only api and this service.
+services:
+  intelligence-worker:
+    extends:
+      file: docker-compose.yml
+      service: scheduler
+    profiles: ["intelligence"]
+    command: ["python", "scheduler_service.py", "--mode", "intelligence"]
+    environment:
+      DB_HOST: ${DOCKER_DB_HOST:?Set a reachable existing PostgreSQL host}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:?Set DB_NAME}
+      DB_USER: ${DB_USER:?Set DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    depends_on: !reset {}

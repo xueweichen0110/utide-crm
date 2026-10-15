@@ -1,0 +1,6 @@
+# Use together with docker-compose.yml and docker-compose.external-db.yml.
+# The existing API/bridge network must already contain the intended database and OpenClaw.
+networks:
+  default:
+    external: true
+    name: ${CRM_DOCKER_NETWORK:?Set the existing shared Docker network name}
