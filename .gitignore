@@ -85,6 +85,8 @@ fda_503b_test.csv
 /docs/superpowers/
 /docs/README.local.md
 /docs/.obsidian/
+# 仅本地保留：打包脚本 scripts/build_mail_release_v5.py 依赖其本地副本
+/docs/Docker镜像开发与部署入门指南.md
 
 # macOS
 .DS_Store

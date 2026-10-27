@@ -137,7 +137,6 @@ docker compose up -d
 
 - [服务器部署](docs/server-deployment.md)
 - [双环境邮件发布固定流程](docs/双环境邮件发布固定流程.md)
-- [Docker 镜像开发与部署入门指南](docs/Docker镜像开发与部署入门指南.md)
 
 ## 测试
 
