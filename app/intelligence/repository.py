@@ -31,187 +31,52 @@ from app.intelligence.collectors.openfda.orangebook import (
 )
 
 
-def save_lead_signal(
-    conn,
-    signal: dict,
-):
-    conflict_key = (
-        signal["product_name"],
-        signal["company_name"],
-        signal["signal_source"],
-        signal.get("source_record_id"),
-    )
+def save_lead_signal(conn, signal: dict):
+    """Atomic event upsert; identical payloads preserve updated_at and CRM state."""
+    keys = ("product_name", "company_name", "signal_source", "source_record_id")
+    for key in (*keys, "signal_type"):
+        if not isinstance(signal.get(key), str) or not signal[key].strip():
+            raise ValueError(f"Missing or blank signal field: {key}")
+    columns = (*keys, "signal_category", "signal_type", "jurisdiction", "source_url",
+               "evidence", "sponsor_class", "study_status", "product_is_intervention",
+               "trial_has_us_location", "intervention_names", "lead_score",
+               "priority_level", "raw_data")
+    mutable = [column for column in columns if column not in keys]
+    json_columns = {"intervention_names", "raw_data"}
+    values = [json.dumps(signal.get(c)) if c in json_columns and signal.get(c) is not None
+              else signal.get(c) for c in columns]
+    placeholders = ["%s::jsonb" if c in json_columns else "%s" for c in columns]
+    # Column names are constants above, never supplied by the caller.
+    query = f"""
+        INSERT INTO lead_signals ({', '.join(columns)})
+        VALUES ({', '.join(placeholders)})
+        ON CONFLICT ({', '.join(keys)}) DO UPDATE SET
+        {', '.join(f'{c} = EXCLUDED.{c}' for c in mutable)},
+        updated_at = clock_timestamp(), sync_status = 'pending'
+        WHERE ROW({', '.join(f'lead_signals.{c}' for c in mutable)})
+          IS DISTINCT FROM ROW({', '.join(f'EXCLUDED.{c}' for c in mutable)})
+        RETURNING id, (xmax = 0) AS inserted
+    """
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, values)
+            row = cur.fetchone()
+            if row:
+                result = {"id": row[0], "action": "inserted" if row[1] else "updated"}
+            else:
+                cur.execute("SELECT id FROM lead_signals WHERE " +
+                            " AND ".join(f"{c} = %s" for c in keys),
+                            tuple(signal[c] for c in keys))
+                row = cur.fetchone()
+                if not row:
+                    raise RuntimeError("Upsert did not return an existing signal")
+                result = {"id": row[0], "action": "unchanged"}
+        conn.commit()
+        return result
+    except Exception:
+        conn.rollback()
+        raise
 
-    with conn.cursor() as cur:
-
-        cur.execute(
-            """
-            SELECT id
-            FROM lead_signals
-            WHERE product_name = %s
-              AND company_name = %s
-              AND signal_source = %s
-              AND source_record_id IS NOT DISTINCT FROM %s
-            """,
-            conflict_key,
-        )
-
-        existing = cur.fetchone()
-
-        action = (
-            "updated"
-            if existing
-            else "inserted"
-        )
-
-        intervention_names = signal.get(
-            "intervention_names"
-        )
-
-        raw_data = signal.get(
-            "raw_data"
-        )
-
-        cur.execute(
-            """
-            INSERT INTO lead_signals (
-                product_name,
-                company_name,
-
-                signal_category,
-                signal_type,
-                signal_source,
-                jurisdiction,
-
-                source_record_id,
-                source_url,
-                evidence,
-
-                sponsor_class,
-                study_status,
-                product_is_intervention,
-                trial_has_us_location,
-                intervention_names,
-
-                lead_score,
-                priority_level,
-
-                raw_data
-            )
-            VALUES (
-                %s, %s,
-
-                %s, %s, %s, %s,
-
-                %s, %s, %s,
-
-                %s, %s, %s, %s,
-                %s::jsonb,
-
-                %s, %s,
-
-                %s::jsonb
-            )
-
-            ON CONFLICT (
-                product_name,
-                company_name,
-                signal_source,
-                source_record_id
-            )
-            DO UPDATE SET
-
-                signal_category =
-                    EXCLUDED.signal_category,
-
-                signal_type =
-                    EXCLUDED.signal_type,
-
-                jurisdiction =
-                    EXCLUDED.jurisdiction,
-
-                source_url =
-                    EXCLUDED.source_url,
-
-                evidence =
-                    EXCLUDED.evidence,
-
-                sponsor_class =
-                    EXCLUDED.sponsor_class,
-
-                study_status =
-                    EXCLUDED.study_status,
-
-                product_is_intervention =
-                    EXCLUDED.product_is_intervention,
-
-                trial_has_us_location =
-                    EXCLUDED.trial_has_us_location,
-
-                intervention_names =
-                    EXCLUDED.intervention_names,
-
-                lead_score =
-                    EXCLUDED.lead_score,
-
-                priority_level =
-                    EXCLUDED.priority_level,
-
-                raw_data =
-                    EXCLUDED.raw_data,
-
-                updated_at =
-                    CURRENT_TIMESTAMP
-
-            RETURNING id
-            """,
-            (
-                signal["product_name"],
-                signal["company_name"],
-
-                signal.get("signal_category"),
-                signal["signal_type"],
-                signal["signal_source"],
-                signal.get("jurisdiction"),
-
-                signal.get("source_record_id"),
-                signal.get("source_url"),
-                signal.get("evidence"),
-
-                signal.get("sponsor_class"),
-                signal.get("study_status"),
-                signal.get("product_is_intervention"),
-                signal.get("trial_has_us_location"),
-
-                (
-                    json.dumps(
-                        intervention_names
-                    )
-                    if intervention_names is not None
-                    else None
-                ),
-
-                signal.get("lead_score"),
-                signal.get("priority_level"),
-
-                (
-                    json.dumps(
-                        raw_data
-                    )
-                    if raw_data is not None
-                    else None
-                ),
-            ),
-        )
-
-        row = cur.fetchone()
-
-    conn.commit()
-
-    return {
-        "id": row[0] if row else None,
-        "action": action,
-    }
 
 def start_intelligence_run(
     conn,
@@ -276,6 +141,7 @@ def finish_intelligence_run(
                 records_unchanged =
                     %s,
 
+                sync_status = 'pending',
                 run_status =
                     'success'
 
@@ -298,6 +164,7 @@ def fail_intelligence_run(
     run_id: int,
     error_message: str,
 ):
+    conn.rollback()
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -306,6 +173,7 @@ def fail_intelligence_run(
                 run_finished_at =
                     CURRENT_TIMESTAMP,
 
+                sync_status = 'pending',
                 run_status =
                     'failed',
 
@@ -468,7 +336,7 @@ def research_fda_product(
                 ),
                 records_inserted=inserted,
                 records_updated=updated,
-                records_unchanged=0,
+                records_unchanged=len(signals) - inserted - updated,
             )
 
             return signals
@@ -660,7 +528,7 @@ def research_fda_product(
             records_updated=(
                 orangebook_updated
             ),
-            records_unchanged=0,
+            records_unchanged=orangebook_found - orangebook_inserted - orangebook_updated,
         )
 
     except Exception as exc:

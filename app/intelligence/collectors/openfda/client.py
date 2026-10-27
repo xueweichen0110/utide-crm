@@ -52,7 +52,7 @@ def request_openfda(
 
     except requests.RequestException as exc:
         raise OpenFDAError(
-            f"openFDA request failed: {exc}"
+            f"openFDA request failed: {type(exc).__name__}"
         ) from exc
 
     # openFDA commonly returns 404 for no matching records.
@@ -64,8 +64,7 @@ def request_openfda(
 
     if not response.ok:
         raise OpenFDAError(
-            f"openFDA HTTP {response.status_code}: "
-            f"{response.text[:1000]}"
+            f"openFDA HTTP {response.status_code}"
         )
 
     try:
