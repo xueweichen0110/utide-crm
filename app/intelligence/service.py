@@ -67,7 +67,7 @@ def research_product(
             records_found=len(signals),
             records_inserted=inserted,
             records_updated=updated,
-            records_unchanged=0,
+            records_unchanged=len(signals) - inserted - updated,
         )
 
     except Exception as exc:
@@ -88,7 +88,8 @@ def research_product(
     return {
         "product_name": product_name,
         "signals_found": len(signals),
-        "signals_saved": inserted + updated,
+        "signals_saved": len(signals),
+        "signals_unchanged": len(signals) - inserted - updated,
         "high_priority_count": len(high_priority),
         "high_priority_companies": [
             signal["company_name"]

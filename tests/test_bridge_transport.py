@@ -15,6 +15,31 @@ from app import access_control as acl
 
 
 class BridgeTransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_actor_alias_is_admin_configured_and_requires_valid_signature(self):
+        with patch.dict(os.environ, {'UTIDE_BRIDGE_ACTOR_MAP_JSON': '{"SalesA":"nep"}'}), \
+             patch.object(acl, 'bridge_key', return_value=b'test-key'), \
+             patch.object(acl, 'get_connection', return_value=MagicMock()), \
+             patch.object(acl, 'load_principal', return_value='mapped-user') as principal:
+            request = self.request('127.0.0.1')
+            self.assertEqual(await acl.authenticate(request), 'mapped-user')
+            principal.assert_called_once_with('nep')
+            self.assertEqual(request.state.audit_actor, 'SalesA')
+            with self.assertRaises(HTTPException):
+                await acl.authenticate(self.request('127.0.0.1', signature_valid=False))
+            principal.assert_called_once()
+
+    async def test_invalid_alias_configuration_fails_closed(self):
+        for value in ('[]', '{"SalesA":""}', '{"SalesA":1}', 'invalid'):
+            with self.subTest(value=value), \
+                 patch.dict(os.environ, {'UTIDE_BRIDGE_ACTOR_MAP_JSON': value}), \
+                 patch.object(acl, 'bridge_key', return_value=b'test-key'), \
+                 patch.object(acl, 'get_connection', return_value=MagicMock()), \
+                 patch.object(acl, 'load_principal') as principal:
+                with self.assertRaises(HTTPException) as caught:
+                    await acl.authenticate(self.request('127.0.0.1'))
+                self.assertEqual(caught.exception.status_code, 503)
+                principal.assert_not_called()
+
     def request(self, host, *, signature_valid=True):
         body = b'{"message":"test"}'
         timestamp, nonce = str(int(time.time())), 'a' * 32

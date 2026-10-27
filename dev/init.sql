@@ -70,6 +70,7 @@ CREATE TABLE outreach_email_events (
     occurred_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(mailbox,message_id,lead_id)
 );
+\i /workspace/dev/customer_email_interactions.sql
 \i /workspace/sql/016_mail_pilot.sql
 
 INSERT INTO agent_users(wecom_userid,display_name,crm_salesperson_userid,role)

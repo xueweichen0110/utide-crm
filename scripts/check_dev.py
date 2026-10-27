@@ -12,14 +12,15 @@ def main():
     node = shutil.which('node')
     if node is None:
         raise SystemExit('Node is required; install the version in .node-version')
-    env = dict(os.environ, PYTHON_DOTENV_DISABLED='1',
+    env = dict(os.environ, PYTHON_DOTENV_DISABLED='1', UTIDE_ALLOW_DB_TESTS='0',
                OPENCLAW_STATE_DIR=str(ROOT / 'logs' / 'openclaw-test-state'),
                OPENCLAW_CONFIG_PATH=str(ROOT / 'logs' / 'openclaw-test-state' / 'openclaw.json'))
     commands = [
         [sys.executable, '-m', 'pip', 'check'],
         [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_bridge_transport.py', '-v'],
         [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_resource_permissions.py', '-v'],
-        [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_mail_pilot*.py', '-v'],
+        [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_mail_*.py', '-v'],
+        [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_sales_lead*.py', '-v'],
         [sys.executable, '-m', 'scripts.test_mail_setup'],
         [sys.executable, '-m', 'scripts.test_market_intelligence_scheduler'],
         [node, 'scripts/test_signed_transport.mjs'],

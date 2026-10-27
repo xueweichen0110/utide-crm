@@ -1,0 +1,26 @@
+# Server topology reported 2026-10-16. Use WITH the base and external-db files.
+# This only attaches the NEW API/mail-setup services to existing networks.
+# It does not change the running OpenClaw, Nginx or PostgreSQL containers.
+services:
+  api:
+    environment:
+      DB_HOST: pg_container
+    networks:
+      default:
+        aliases: [utide-mail-api]
+      database: {}
+  mail-setup:
+    environment:
+      DB_HOST: pg_container
+    networks:
+      default:
+        aliases: [utide-mail-setup]
+      database: {}
+
+networks:
+  default:
+    external: true
+    name: root_default
+  database:
+    external: true
+    name: pg-network

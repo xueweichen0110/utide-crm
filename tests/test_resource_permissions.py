@@ -3,7 +3,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from app.access_control import Principal, reject_identity_parameters
 from app.agent.service import LocalAgentService
-from app.agent.mail_accounts import authorize_mail, mail_environment
+from app.mail.accounts import authorize_mail, mail_environment
 
 def principal(uid, grants, owner=None):
     return Principal(uid,owner or uid,uid,frozenset(grants))
@@ -35,7 +35,7 @@ class PermissionsTest(unittest.TestCase):
     def test_qigang_mail(self):
         for action in ['read','write']: self.assertEqual(authorize_mail('QiGang',action,self.qigang),'qigang@utidebio.com')
     def test_admin_does_not_grant_mail(self):
-        with patch.dict('os.environ',{'WECOM_MAIL_USERNAME':'owner@example.test'}):
+        with patch.dict('os.environ',{'UTIDE_MAIL_ACCOUNTS_JSON':'{"cxw":{"address":"owner@example.test","password_env":"CXW_PASSWORD"}}'}):
             with self.assertRaises(HTTPException): authorize_mail('cxw','read',self.admin)
         with self.assertRaises(ValueError): authorize_mail('QiGang','read',self.sales)
     def test_missing_mail_identity(self):

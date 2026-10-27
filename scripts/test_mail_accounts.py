@@ -1,6 +1,6 @@
 import json
 from decimal import Decimal
-from app.agent.mail_accounts import mail_environment
+from app.mail.accounts import mail_environment
 from app.agent.outreach import summary
 from app.agent.service import LocalAgentService
 from scripts.test_local_agent import FakeRepository

@@ -2,7 +2,7 @@
 import argparse
 import os
 from dotenv import load_dotenv
-from app.agent.mail_accounts import mail_environment
+from app.mail.accounts import mail_environment
 from app.agent.service import AgentRepository
 
 
@@ -13,7 +13,7 @@ def main():
     parser.add_argument('--ids')
     args = parser.parse_args()
     load_dotenv()
-    from app.agent.mail_accounts import authorize_mail
+    from app.mail.accounts import authorize_mail
     from app.access_control import load_principal
     principal = load_principal(args.user)
     authorize_mail(args.user, 'read' if args.action == 'monitor' else 'write', principal)

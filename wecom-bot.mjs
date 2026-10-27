@@ -129,8 +129,11 @@ client.on('message.file', async (frame) => {
     return;
   }
   try {
+      // QiGang uses contact batches; other users retain the existing exhibition flow.
+      const isMailList=body.from?.userid==='QiGang' || /^(邮件名单|mail-)/i.test(body.file?.filename || body.file?.name || '');
+      const uploadPath=isMailList?'/api/agent/mail-batches/upload':'/api/agent/exhibitors/upload';
     const post = async data => {
-      const response = await signedPost(new URL('/api/agent/exhibitors/upload', agentUrl), data, body.from?.userid, body.chattype);
+        const response = await signedPost(new URL(uploadPath, agentUrl), data, body.from?.userid, body.chattype);
       if (!response.ok) throw new Error('上传被拒绝');
       return response.json();
     };

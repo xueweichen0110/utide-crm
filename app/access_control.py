@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import ipaddress
+import json
 import os
 import secrets
 import time
@@ -143,7 +144,20 @@ async def authenticate(request: Request):
         conn.commit()
     if chat != 'single':
         raise HTTPException(403, '客户及邮箱数据仅限机器人私聊访问')
-    return load_principal(actor)
+    # Administrative mapping of verified transport IDs to existing CRM identities.
+    # Never derive this relationship from model arguments or mailbox addresses.
+    try:
+        aliases = json.loads(os.getenv('UTIDE_BRIDGE_ACTOR_MAP_JSON') or '{}')
+        if not isinstance(aliases, dict) or not all(
+            isinstance(k, str) and isinstance(v, str)
+            and 0 < len(k) <= 128 and 0 < len(v) <= 128
+            and k == k.strip() and v == v.strip()
+            for k, v in aliases.items()
+        ):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise HTTPException(503, '可信身份映射配置无效') from None
+    return load_principal(aliases.get(actor, actor))
 
 
 def reject_identity_parameters(value):

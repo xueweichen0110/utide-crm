@@ -2,12 +2,9 @@
   "id": "utide-crm-tools",
   "name": "Utide CRM Tools",
   "description": "Identity-bound CRM and mailbox tools with backend authorization.",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "configSchema": {
     "type": "object",
-    "required": [
-      "bridgeKeyPath"
-    ],
     "properties": {
       "apiOrigin": {
         "type": "string",
@@ -16,6 +13,41 @@
       "bridgeKeyPath": {
         "type": "string",
         "minLength": 1
+      },
+      "accountRoutes": {
+        "type": "object",
+        "patternProperties": {
+          "^.*$": {
+            "type": "object",
+            "required": [
+              "agentId",
+              "apiOrigin",
+              "bridgeKeyPath"
+            ],
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "apiOrigin": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bridgeKeyPath": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "batchResearchGuardAgents": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "additionalProperties": false

@@ -13,6 +13,7 @@ services:
       - dev_postgres:/var/lib/postgresql/data
       - ./database:/workspace/database:ro
       - ./sql:/workspace/sql:ro
+      - ./dev:/workspace/dev:ro
       - ./dev/init.sql:/docker-entrypoint-initdb.d/010-utide-dev.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U utide_dev -d utide_dev"]
@@ -22,6 +23,7 @@ services:
     networks: [dev]
 
   api:
+    image: utide-crm-dev:local
     build:
       context: .
       dockerfile: dev/Dockerfile

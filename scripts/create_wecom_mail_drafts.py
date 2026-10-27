@@ -72,7 +72,7 @@ def load_safe_drafts(conn, screening_ids):
 def load_signature():
     actor = os.getenv('WECOM_MAIL_NAMED_ACCOUNT')
     if actor:
-        from app.agent.mail_setup import signature_pair
+        from app.mail.setup import signature_pair
         signature = signature_pair(actor)
         if signature:
             return signature

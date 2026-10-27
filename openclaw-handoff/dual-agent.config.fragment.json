@@ -1,0 +1,46 @@
+{
+  "_notice": "REVIEW ONLY: merge into existing config, remove this notice, replace placeholders; never overwrite arrays or put secrets in this repository.",
+  "agents": {
+    "list": [
+      {
+        "id": "wecom-crm-production",
+        "name": "Utide 正式销售助手",
+        "workspace": "/root/.openclaw/workspace/wecom-crm-production",
+        "agentDir": "/root/.openclaw/agents/wecom-crm-production/agent",
+        "skills": [
+          "utide-lead-customer-management",
+          "utide-first-contact-email",
+          "utide-inquiry-reply"
+        ],
+        "memorySearch": { "enabled": false }
+      }
+    ]
+  },
+  "plugins": {
+    "entries": {
+      "utide-crm-tools": {
+        "config": {
+          "accountRoutes": {
+            "default": {
+              "agentId": "wecom-crm",
+              "apiOrigin": "REPLACE_WITH_EXISTING_TEST_API_ORIGIN",
+              "bridgeKeyPath": "REPLACE_WITH_EXISTING_TEST_CONTAINER_KEY_PATH"
+            },
+            "production": {
+              "agentId": "wecom-crm-production",
+              "apiOrigin": "http://utide-mail-production-api:8000",
+              "bridgeKeyPath": "/root/.openclaw/secrets/utide-mail-production-bridge.key"
+            }
+          }
+        }
+      }
+    }
+  },
+  "bindings": [
+    {
+      "type": "route",
+      "agentId": "wecom-crm-production",
+      "match": { "channel": "wecom", "accountId": "production" }
+    }
+  ]
+}

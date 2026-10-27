@@ -1,0 +1,81 @@
+# Standalone real-mail pilot. Do not merge with compose.dev.yml.
+name: utide-mail-test
+x-mail-test: &mail-test
+  image: ${UTIDE_TEST_API_IMAGE:-utide-dev-api}
+  restart: unless-stopped
+  env_file: .env.mail-test
+  environment:
+    PYTHON_DOTENV_DISABLED: "1"
+    DB_HOST: utide-dev-postgres-1
+    DB_PORT: "5432"
+    DB_NAME: utide_test
+    DB_USER: utide_dev
+    PYTHON_EXECUTABLE: /usr/local/bin/python
+    UTIDE_BRIDGE_KEY_PATH: /run/utide-test/bridge.key
+    UTIDE_TRUSTED_BRIDGE_NETWORKS: "127.0.0.1/32,::1/128,172.19.0.0/16"
+  volumes:
+    - mail_test_private:/app/.private
+    - mail_test_logs:/app/logs
+    - mail_test_data:/app/data
+    - ./.private/mail-test/bridge.key:/run/utide-test/bridge.key:ro
+  networks: [database, bridge]
+
+services:
+  mail-idle:
+    <<: *mail-test
+    profiles: [idle]
+    image: utide-mail-idle:local
+    build:
+      context: .
+      dockerfile: deploy/mail-idle/Dockerfile
+      args:
+        API_IMAGE: ${UTIDE_TEST_API_IMAGE:-utide-dev-api}
+    command: ["python", "-m", "scripts.run_mail_idle", "--apply"]
+    init: true
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    <<: *mail-test
+    command: ["python", "-m", "uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
+    ports: ["127.0.0.1:18001:8000"]
+    healthcheck:
+      test: ["CMD", "python", "scripts/docker_healthcheck.py"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      database: {}
+      bridge:
+        aliases: [utide-mail-test-api]
+      browserless: {}
+
+  mail-setup:
+    <<: *mail-test
+    profiles: [mail]
+    command: ["python", "-m", "uvicorn", "app.mail.setup_api:app", "--host", "0.0.0.0", "--port", "8011", "--no-proxy-headers"]
+    ports: ["127.0.0.1:18011:8011"]
+    networks:
+      database: {}
+      bridge:
+        aliases: [utide-mail-test-setup]
+
+networks:
+  database:
+    external: true
+    name: utide-dev_dev
+  bridge:
+    external: true
+    name: root_default
+  browserless:
+    external: true
+    name: utide-browser-net
+
+volumes:
+  mail_test_private:
+  mail_test_logs:
+  mail_test_data:

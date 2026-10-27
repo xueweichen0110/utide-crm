@@ -1,6 +1,6 @@
 {
   "name": "openclaw-plugin-utide-crm-tools",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "type": "module",
   "private": true,
   "scripts": {
@@ -13,7 +13,13 @@
     "dist",
     "openclaw.plugin.json",
     "README.md",
-    "DEPLOYMENT-NOTES.zh-CN.md"
+    "DEPLOYMENT-NOTES.zh-CN.md",
+    "bridge-routing.mjs",
+    "bridge-routing.d.mts",
+    "save-grant.mjs",
+    "save-grant.d.mts",
+    "turn-guard.mjs",
+    "turn-guard.d.mts"
   ],
   "peerDependencies": {
     "openclaw": "2026.9.5"

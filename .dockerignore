@@ -1,4 +1,8 @@
 .git
+dist
+plugin-backups
+*.tgz
+*.tar.gz
 .venv*
 venv
 node_modules

@@ -1,8 +1,9 @@
 from datetime import date
+import os
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from app.agent import mail_setup
+from app.mail import setup as mail_setup
 from fastapi.responses import HTMLResponse, JSONResponse
 from app import access_control as acl
 from pydantic import BaseModel
@@ -28,6 +29,14 @@ async def enforce_identity(request: Request, call_next):
         if request.method in ('POST','PUT','PATCH'):
             import json
             try:
+                if request.url.path in ('/api/agent/mail-batches/upload','/api/agent/exhibitors/upload'):
+                    chunks=[]
+                    size=0
+                    async for chunk in request.stream():
+                        size+=len(chunk)
+                        if size>12*1024*1024: raise HTTPException(413,'文件过大')
+                        chunks.append(chunk)
+                    request._body=b''.join(chunks)
                 body = json.loads(await request.body())
             except (ValueError, UnicodeDecodeError):
                 raise HTTPException(400, '无效JSON请求')
@@ -53,6 +62,10 @@ class AgentChatInput(BaseModel):
     confirmation_token: Optional[str] = None
     actor_userid: Optional[str] = None
     chat_type: Optional[str] = None
+    mail_action: Optional[dict] = None
+    lead_action: Optional[dict] = None
+    mail_batch_action: Optional[dict] = None
+    research_action: Optional[dict] = None
 
 
 @app.get("/agent", response_class=HTMLResponse)
@@ -60,13 +73,97 @@ def local_agent_page():
     return '<html lang="zh-CN"><meta charset="utf-8"><p>CRM 操作已启用用户隔离，请在企业微信私聊机器人使用。</p></html>'
 
 
+def save_grant(request):
+    """Channel-issued, bridge-signed intent. Missing or invalid means: keep the review flow."""
+    try:
+        from app.mail.auto_save import verify_save_grant
+        return verify_save_grant(request.headers, getattr(request.state, 'audit_actor', None))
+    except Exception:
+        return None
+
+
 @app.post("/api/agent/chat")
 def local_agent_chat(data: AgentChatInput, request: Request):
     data.actor_userid = request.state.principal.userid
+    grant = save_grant(request)
     data.chat_type = 'single' 
+    actions=sum(v is not None for v in (data.mail_action,data.lead_action,data.mail_batch_action,data.research_action))
+    if actions>1 or (actions and (data.confirmation_token or data.message.strip())):
+        return {'type':'error','message':'邮件批次、线索、单封邮件、自由文本及确认必须分开提交。'}
+    if data.research_action is not None:
+        from psycopg.errors import UndefinedTable
+        try:
+            if data.research_action.get('action') in ('company_start','company_status'):
+                from app.company_research import handle_company_research
+                return handle_company_research(request.state.principal,data.research_action)
+            from app.mail.research import handle_research
+            return handle_research(request.state.principal,data.research_action)
+        except HTTPException:
+            raise
+        except UndefinedTable:
+            return JSONResponse({'type':'error','error_code':'research_schema_missing','message':'公司调查数据库尚未完成迁移，请联系管理员；不要改用浏览器重试。'},status_code=503)
+        except ValueError:
+            return {'type':'error','message':'调查请求无效，请核对公司名称、官网或本人任务。'}
+    from app.mail.pilot import PilotService, pilot_users
+    if data.mail_batch_action is not None or (data.confirmation_token or '').startswith('mb.'):
+        from app.mail.batch import BatchService
+        try:
+            service=BatchService()
+            if data.confirmation_token:
+                if data.message.strip(): raise ValueError('确认与自由文本必须分开提交。')
+                return service.confirm(request.state.principal,data.confirmation_token)
+            return service.handle(request.state.principal,data.mail_batch_action,grant=grant)
+        except HTTPException:
+            raise
+        except ValueError:
+            return {'type':'error','message':'邮件批次请求无效、审核已过期或内容/权限发生变化，请查看批次后重新审核。'}
+    if data.lead_action is not None or (data.confirmation_token or '').startswith('lc.'):
+        from app.leads.service import LeadService
+        try:
+            if data.mail_action is not None or data.message.strip():
+                raise ValueError('线索、邮件和自由文本必须分开提交。')
+            service = LeadService()
+            if data.confirmation_token:
+                if data.lead_action is not None or not data.confirmation_token.startswith('lc.'):
+                    raise ValueError('确认与动作必须分开。')
+                return service.confirm(request.state.principal,data.confirmation_token)
+            return service.handle(request.state.principal,data.lead_action)
+        except HTTPException:
+            raise
+        except ValueError:
+            return {'type':'error','message':'线索请求无效、资料变化或存在冲突，请核对后重新审核。'}
+    if data.mail_action is not None or (data.confirmation_token or '').startswith('mp.'):
+        try:
+            pilot = PilotService()
+            if data.confirmation_token:
+                if data.mail_action is not None or data.message.strip():
+                    raise ValueError('确认与内容修改必须分开提交；修改后需要重新审核。')
+                result = pilot.confirm(request.state.principal, data.confirmation_token)
+            elif grant and grant.get('intent') == 'save' and (data.mail_action or {}).get('action') == 'draft':
+                # Channel-verified request: generate/modify means save to the user's own drafts.
+                result = pilot.save_reviewed(request.state.principal, data.mail_action, grant=grant)
+            elif grant and grant.get('intent') == 'no_save' and (data.mail_action or {}).get('action') == 'draft':
+                result = pilot.preview_only(request.state.principal, data.mail_action, grant=grant)
+            else:
+                if data.message.strip():
+                    raise ValueError('结构化邮箱动作与聊天修改必须分开提交。')
+                if (data.mail_action or {}).get('action')=='draft_read':
+                    result = pilot.handle(request.state.principal,data.mail_action,grant=grant)
+                else:result = pilot.handle(request.state.principal, data.mail_action)
+            local_agent.repository.audit(data.actor_userid, 'mail_pilot', result['type'])
+            return result
+        except HTTPException:
+            raise
+        except ValueError:
+            return {'type':'error','message':'邮箱请求无效、内容发生冲突或配置未就绪，请核对草稿/邮箱状态与输入。'}
+    if data.actor_userid in pilot_users() and data.message.strip() in {'我的邮箱','邮箱状态','查看我的邮件','同步我的邮箱'}:
+        action = {'我的邮箱':'status','邮箱状态':'status','查看我的邮件':'list','同步我的邮箱':'sync'}[data.message.strip()]
+        return PilotService().handle(request.state.principal, {'action': action})
     if data.actor_userid and data.chat_type == 'group' and any(w in data.message for w in ('参展商','名单')):
         return {'type':'forbidden','message':'参展商名单及联系人结果请在机器人私聊中查看。'}
     if data.message.strip() in {'配置我的邮箱', '设置我的邮件签名', '查看我的邮箱连接状态'}:
+        if data.message.strip() != '查看我的邮箱连接状态':
+            return {'type':'result','message':'邮箱由管理员在服务器终端绑定。签名请在原邮箱自行填写，机器人不管理签名。'}
         # Only trusted local bot transport can issue identity-bound invitations.
         if data.chat_type != 'single':
             return {'type': 'forbidden', 'message': '邮箱配置只能在机器人私聊中操作，请勿在群聊发送授权码。'}
@@ -74,13 +171,13 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             mail_setup.authorized(data.actor_userid)
             if data.message.strip() == '查看我的邮箱连接状态':
                 config = mail_setup.saved_account(data.actor_userid)
-                return {'type': 'result', 'message': '已保存配置并通过过IMAP验证（非实时连接检测）。' if config else '尚未通过自助页面配置。'}
+                return {'type': 'result', 'message': '已保存配置并通过过IMAP验证（非实时连接检测）。' if config else '尚未绑定本人邮箱，请联系管理员。'}
             link = mail_setup.issue(data.actor_userid)
             return {'type': 'result', 'message': f'请打开个人邮箱配置页面：{link}\n链接10分钟有效，仅本人使用，请勿转发。不要在聊天中发送授权码。'}
         except ValueError as exc:
             return {'type': 'error', 'message': str(exc)}
     if any(word in data.message for word in ('授权码', '密码')):
-        return {'type': 'blocked', 'message': '请勿在聊天中提交密码或授权码，请私聊发送“配置我的邮箱”。'}
+        return {'type': 'blocked', 'message': '请勿在聊天中提交密码或授权码，请联系管理员在服务器端配置。' if os.getenv('UTIDE_MAIL_SETUP_MODE') == 'admin' else '请勿在聊天中提交密码或授权码，请私聊发送“配置我的邮箱”。'}
     try:
         return local_agent.handle(
             data.message,
@@ -96,6 +193,29 @@ def local_agent_chat(data: AgentChatInput, request: Request):
 # ============================================================
 # Input Models
 # ============================================================
+
+@app.post('/api/agent/mail-batches/upload')
+async def mail_batch_upload(request: Request):
+    import base64
+    import binascii
+    from app.mail.batch import BatchService
+    try:
+        data=await request.json()
+        if not isinstance(data,dict) or set(data)-{'filename','content','sheet','preflight'}:
+            raise ValueError('上传字段无效。')
+        service=BatchService()
+        if data.get('preflight') is True:
+            service.authorize(request.state.principal,True)
+            return {'ok':True}
+        if not isinstance(data.get('filename'),str) or not isinstance(data.get('content'),str):
+            raise ValueError('请提供xlsx文件名及内容。')
+        if data.get('sheet') is not None and (not isinstance(data['sheet'],str) or len(data['sheet'])>100):
+            raise ValueError('工作表名称无效。')
+        return service.upload(request.state.principal,data['filename'],base64.b64decode(data['content'],validate=True),data.get('sheet'))
+    except HTTPException:
+        raise
+    except (ValueError,binascii.Error) as exc:
+        raise HTTPException(400,str(exc)) from None
 
 @app.post('/api/agent/exhibitors/upload')
 async def exhibitor_upload(request: Request):
@@ -483,17 +603,13 @@ def create_sales_intake(data: SalesIntake, request: Request):
                 # 1. CUSTOMER
                 # ==================================================
 
-                cur.execute(
-                    """
-                    SELECT id, salesperson_userid
-                    FROM customers
-                    WHERE LOWER(customer_name) = LOWER(%s)
-                    ORDER BY id FOR UPDATE
-                    """,
-                    (data.customer.customer_name,)
-                )
-
-                matches = cur.fetchall()
+                from app.leads.store import guard_customer_intake
+                resolved_customer=guard_customer_intake(cur,principal,data.customer.customer_name,
+                                                       data.contact.email if data.contact else '')
+                matches=[]
+                if resolved_customer is not None:
+                    cur.execute('SELECT id,salesperson_userid FROM customers WHERE id=%s FOR UPDATE',(resolved_customer,))
+                    matches=cur.fetchall()
                 for match in matches:
                     principal.require('crm', 'write', match[1])
                 row = matches[0] if matches else None

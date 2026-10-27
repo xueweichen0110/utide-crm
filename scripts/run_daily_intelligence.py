@@ -22,6 +22,14 @@ from app.intelligence.repository import (
 
 def main():
     conn = get_connection()
+    # Collection must address the same tables checked and migrated by the standalone runtime.
+    try:
+        with conn.cursor() as cur:
+            cur.execute('SET search_path TO public')
+        conn.commit()
+    except Exception:
+        conn.close()
+        raise
     summary = {
         "products": len(ALL_MONITORED_PRODUCTS),
         "clinical_succeeded": 0,
@@ -77,7 +85,10 @@ def main():
                 )
 
                 print(fda_result)
-                summary["fda_succeeded"] += 1
+                if fda_result.get("errors"):
+                    summary["fda_failed"] += 1
+                else:
+                    summary["fda_succeeded"] += 1
 
             except Exception as exc:
                 summary["fda_failed"] += 1

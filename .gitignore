@@ -24,9 +24,11 @@ __pycache__/
 codex.md
 非核心项目代码/
 docs/openclaw-alignment-audit.md
+docs/mail-pilot-plan.md
 
 # 部署产物：保留在本地，不入版本控制
 *.tar.gz
+*.zip
 
 # Database backups / data
 *.dump
@@ -49,6 +51,9 @@ data/wecom_email_signature.*
 .env
 .env.*
 !.env.example
+!.env.mail-test.example
+!.env.mail-production.example
+!.env.mail-runtime.example
 .env.save
 
 # Python environments
@@ -68,6 +73,18 @@ data/
 
 # Local test exports
 fda_503b_test.csv
+
+# 部署产物与本地工作区：保留在本地，不入版本控制
+/dist/
+/outputs/
+/materials/
+/.workbuddy/
+
+# 仅本地保留的历史归档与内部过程文档
+/docs/archive/
+/docs/superpowers/
+/docs/README.local.md
+/docs/.obsidian/
 
 # macOS
 .DS_Store

@@ -441,9 +441,9 @@ app/api.py
 
 app/agent/
 
-app/agent/mail_accounts.py
+app/mail/accounts.py
 
-app/agent/mail_setup.py
+app/mail/setup.py
 
 app/agent/outreach.py
 

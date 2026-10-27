@@ -1,0 +1,5 @@
+# Poll opted-in mailboxes; no model calls or SMTP. Install only one scheduler.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+* * * * * root /usr/bin/flock -n /run/lock/utide-mail-test-sync.lock /usr/bin/docker exec utide-mail-test-api-1 python -m scripts.run_mail_pilot --apply >> /root/utide-intel/logs/mail-pilot-sync.log 2>&1

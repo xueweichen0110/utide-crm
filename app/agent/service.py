@@ -450,8 +450,11 @@ class LocalAgentService:
         return result
 
     def _authorize_action(self, principal, kind):
-        from app.agent.mail_accounts import authorize_mail
+        from app.mail.accounts import authorize_mail
         if kind in {'drafts','monitor'}:
+            from app.mail.pilot import pilot_users
+            if principal.userid in pilot_users():
+                raise ValueError('试验邮箱请通过utide_agent_command的mail_action使用持久化流程。')
             authorize_mail(principal.userid, 'write' if kind == 'drafts' else 'read', principal)
             principal.require('ai_crm', 'read' if kind == 'drafts' else 'write')
         elif kind == 'review_outreach':

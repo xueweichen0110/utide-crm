@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from app.agent import mail_setup as setup
+from app.mail import setup
 
 
 class Mailbox:

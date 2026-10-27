@@ -1,0 +1,67 @@
+name: utide-market-intelligence
+
+x-worker: &worker
+  image: utide-market-intelligence:20261017-cli
+  build: .
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 10m
+  env_file: .env
+  environment: &environment
+    DB_HOST: ${DB_HOST:?Set DB_HOST}
+    DB_PORT: ${DB_PORT:-5432}
+    DB_NAME: ${DB_NAME:?Set DB_NAME}
+    DB_USER: ${DB_USER:?Set DB_USER}
+    DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    PYTHONUNBUFFERED: '1'
+    TZ: ${SCHEDULER_TIMEZONE:-Asia/Shanghai}
+  networks: [crm-db]
+  volumes:
+    - ./logs:/app/logs
+    - ./field-mappings.json:/app/field-mappings.json:ro
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+  healthcheck:
+    test: [CMD, python, -m, app.intelligence.runtime, health]
+    interval: 30s
+    timeout: 5s
+    start_period: 60s
+    retries: 3
+
+services:
+  collector:
+    <<: *worker
+    command: [python, -m, app.intelligence.runtime, collector]
+    environment:
+      <<: *environment
+      WORKER_MODE: collector
+      # Collector receives no CRM credentials; a separate env_file is unnecessary for operation.
+      WECOM_CORP_ID: ''
+      WECOM_SMARTSHEET_CORP_SECRET: ''
+      WECOM_LEAD_SIGNALS_WEBHOOK_URL: ''
+      WECOM_INTELLIGENCE_RUNS_WEBHOOK_URL: ''
+  crm-sync:
+    <<: *worker
+    command: [python, -m, app.intelligence.runtime, sync]
+    environment:
+      <<: *environment
+      WORKER_MODE: sync
+      WECOM_FIELD_MAP_FILE: /app/field-mappings.json
+      WECOM_READ_PROVIDER: ${WECOM_READ_PROVIDER:-cli}
+      WECOM_CLI_CONFIG_DIR: /var/lib/wecom
+    volumes:
+      - ./logs:/app/logs
+      - ./field-mappings.json:/app/field-mappings.json:ro
+      - type: bind
+        source: ${WECOM_CLI_HOST_CONFIG_DIR:-/root/.config/wecom}
+        target: /var/lib/wecom
+        bind:
+          create_host_path: false
+
+networks:
+  crm-db:
+    external: true
+    name: ${CRM_DOCKER_NETWORK:?Set existing Docker network containing PostgreSQL}

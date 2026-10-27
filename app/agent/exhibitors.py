@@ -116,11 +116,13 @@ def latest_run(owner):
     return data
 
 
-def chat_json(client, system, data):
+def chat_json(client, system, data, *, on_response=None):
     from app.screening.lead_screening_runner import MODEL_NAME
     response = client.chat.completions.create(model=MODEL_NAME, messages=[
         {'role': 'system', 'content': system},
         {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}])
+    if on_response is not None:
+        on_response(response)
     value = response.choices[0].message.content.strip()
     if value.startswith('```'): value = re.sub(r'^```(?:json)?\s*|\s*```$', '', value)
     result = json.loads(value)

@@ -1,0 +1,49 @@
+# Candidate only. Do not start until reviewed production migration and restore rehearsal pass.
+name: utide-mail-production
+services:
+  api:
+    image: ${UTIDE_PRODUCTION_API_IMAGE:?Set a fixed reviewed image tag or digest}
+    restart: unless-stopped
+    env_file: .env.mail-production
+    environment:
+      PYTHON_DOTENV_DISABLED: "1"
+      PYTHON_EXECUTABLE: /usr/local/bin/python
+      DB_HOST: pg_container
+      DB_PORT: "5432"
+      DB_NAME: utide_crm
+      DB_USER: ${PRODUCTION_DB_USER:?Set a dedicated application role}
+      DB_PASSWORD: ${PRODUCTION_DB_PASSWORD:?Set the dedicated role password}
+      UTIDE_MAIL_PILOT_USERS: ${PRODUCTION_MAIL_USERS:-QiGang}
+      UTIDE_BRIDGE_KEY_PATH: /run/utide-production/bridge.key
+      UTIDE_TRUSTED_BRIDGE_NETWORKS: ${PRODUCTION_BRIDGE_NETWORKS:?Set verified OpenClaw source CIDRs}
+    command: [python, -m, uvicorn, "app.api:app", --host, "0.0.0.0", --port, "8000", --no-proxy-headers]
+    ports: ["127.0.0.1:18002:8000"]
+    volumes:
+      - production_private:/app/.private
+      - production_logs:/app/logs
+      - production_data:/app/data
+      - ./.private/mail-production/bridge.key:/run/utide-production/bridge.key:ro
+    networks:
+      database: {}
+      bridge:
+        aliases: [utide-mail-production-api]
+      browserless: {}
+    healthcheck:
+      test: [CMD, python, scripts/docker_healthcheck.py]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+networks:
+  database:
+    external: true
+    name: pg-network
+  bridge:
+    external: true
+    name: root_default
+  browserless:
+    external: true
+    name: utide-browser-net
+volumes:
+  production_private:
+  production_logs:
+  production_data:
