@@ -63,6 +63,18 @@ PYTHONPATH=. python run_dev.py  # 启动 API 与调度器
 
 启动后，`http://127.0.0.1:8000/agent` 只显示入口提示，业务操作在企业微信私聊中完成。
 
+仅启动 API（不启动调度器）：
+
+```bash
+python -m uvicorn app.api:app --host 127.0.0.1 --port 8000
+```
+
+运行 CRM 同步：
+
+```bash
+python run_sync.py
+```
+
 OpenClaw 插件单独构建：
 
 ```bash
@@ -77,6 +89,16 @@ npm test
 ```bash
 PYTHONPATH=. python stop_dev.py
 ```
+
+## 核心数据表
+
+| 表 | 内容 |
+| --- | --- |
+| `customers`、`contacts` | 客户与联系人主数据 |
+| `opportunities`、`sales_activities` | 商机与销售活动 |
+| `customer_email_interactions` | 实际收发的邮件正文与元数据 |
+| `mail_pilot_actions`、`mail_pilot_sync` | 邮件草稿提案与同步断点 |
+| `agent_users`、`user_resource_permissions` | 智能体身份与资源权限 |
 
 ## 配置
 
@@ -132,6 +154,10 @@ cd utide-crm-tools && npm test       # 插件用例
 - 请求带时间窗与一次性 nonce，重放会被数据库唯一约束拦截
 - 审计只记录身份、路由与结果，不记录聊天正文、邮件内容或凭据
 - 机器人不具备数据库直连与 Shell 执行能力
+
+## 分支与合并
+
+不在 `main` 上直接开发，使用 `feature/*`、`fix/*`、`refactor/*`、`chore/*` 分支；改动通过 Pull Request 合入 `main`。
 
 ## 文档
 
