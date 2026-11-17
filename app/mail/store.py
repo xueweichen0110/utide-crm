@@ -1,6 +1,7 @@
 """PostgreSQL persistence for the opt-in mail pilot. No mailbox credentials here."""
 import hashlib
 import json
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
@@ -15,6 +16,24 @@ def fingerprint(value):
 
 
 class MailStore:
+    @contextmanager
+    def execution_lock(self,p,mailbox,action_id):
+        key=f'utide:draft-execution:{p.userid}:{mailbox}:{action_id}'
+        with get_connection() as conn:
+            acquired=conn.execute('SELECT pg_try_advisory_lock(hashtextextended(%s,0))',(key,)).fetchone()[0]
+            conn.commit()
+            try:
+                yield bool(acquired)
+            finally:
+                if acquired:conn.execute('SELECT pg_advisory_unlock(hashtextextended(%s,0))',(key,))
+
+    def reconcile_receipt(self,p,mailbox,action_id,receipt):
+        with get_connection() as conn:
+            return conn.execute('''UPDATE mail_pilot_actions SET state='draft_created',result=%s,updated_at=NOW()
+                WHERE id=%s AND actor_userid=%s AND mailbox=%s
+                AND state IN ('creating','outcome_unknown')''',
+                (json.dumps(receipt),action_id,p.userid,mailbox)).rowcount==1
+
     def target_snapshot(self, p, kind, target_id):
         if kind not in {'lead', 'customer','business_lead'} or not isinstance(target_id, int) or target_id < 1:
             raise ValueError('请选择明确客户或线索。')

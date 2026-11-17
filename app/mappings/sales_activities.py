@@ -21,13 +21,13 @@
 # SALES_ACTIVITY_FIELD_TYPES = {
 #     "activity_type": "single_select",
 #     "channel": "single_select",
-#     "activity_date": "date",
+#     "activity_date": "text_date",
 #     "ai_summary": "text",
 #     "demand_quantity_g": "number",
 #     "customer_request": "text",
 #     "main_obstacle": "text",
 #     "next_action": "text",
-#     "next_followup_date": "date",
+#     "next_followup_date": "text_date",
 #     "salesperson_userid": "user",
 #     "is_effective": "checkbox",
 
@@ -73,7 +73,7 @@ SALES_ACTIVITY_FIELD_MAP = {
 }
 
 SALES_ACTIVITY_FIELD_TYPES = {
-    "activity_date": "date",
+    "activity_date": "text_date",
     "ai_summary": "text",
     "activity_type": "single_select",
     "customer_wecom_record_id": "two_way_link_records",
@@ -92,7 +92,7 @@ SALES_ACTIVITY_FIELD_TYPES = {
     "main_competitor": "text",
     "main_obstacle": "text",
     "next_action": "text",
-    "next_followup_date": "date",
+    "next_followup_date": "text_date",
     "lost_reason": "single_select",
     "pause_reason": "text",
     "duration_minutes": "number",

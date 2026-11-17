@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "updated_at": "2026-11-06",
+  "source": "本地快照。正式规则源为企微「区域规则」智能表格，系统定时读取后覆盖本文件；此文件仅作首次启动与企微不可用时的兜底。",
+  "default_strategy": "least_loaded",
+  "rules": [
+    {
+      "code": "us-east",
+      "name": "美东",
+      "country": "US",
+      "states": ["CT", "DC", "DE", "FL", "GA", "MA", "MD", "ME", "NC", "NH", "NJ", "NY", "OH", "PA", "RI", "SC", "VA", "VT", "WV"],
+      "strategy": "least_loaded",
+      "members": []
+    },
+    {
+      "code": "us-central",
+      "name": "美中",
+      "country": "US",
+      "states": ["IA", "IL", "IN", "KS", "MI", "MN", "MO", "ND", "NE", "OK", "SD", "WI"],
+      "strategy": "least_loaded",
+      "members": []
+    },
+    {
+      "code": "us-south",
+      "name": "美南",
+      "country": "US",
+      "states": ["AL", "AR", "KY", "LA", "MS", "TN", "TX"],
+      "strategy": "least_loaded",
+      "members": []
+    },
+    {
+      "code": "us-west",
+      "name": "美西",
+      "country": "US",
+      "states": ["AK", "AZ", "CA", "CO", "HI", "ID", "MT", "NM", "NV", "OR", "UT", "WA", "WY"],
+      "strategy": "least_loaded",
+      "members": []
+    },
+    {
+      "code": "eu",
+      "name": "欧洲",
+      "countries": ["DE", "FR", "IT", "ES", "NL", "BE", "AT", "CH", "SE", "DK", "PL", "IE", "PT", "FI", "NO", "CZ"],
+      "strategy": "fixed",
+      "members": []
+    },
+    {
+      "code": "uk",
+      "name": "英国",
+      "countries": ["GB"],
+      "strategy": "fixed",
+      "members": []
+    },
+    {
+      "code": "apac",
+      "name": "亚太",
+      "countries": ["CN", "JP", "KR", "IN", "SG", "MY", "TH", "VN", "AU", "NZ", "TW", "HK"],
+      "strategy": "fixed",
+      "members": []
+    },
+    {
+      "code": "latam",
+      "name": "拉美",
+      "countries": ["MX", "BR", "AR", "CL", "CO", "PE"],
+      "strategy": "fixed",
+      "members": []
+    },
+    {
+      "code": "fallback",
+      "name": "兜底",
+      "is_fallback": true,
+      "strategy": "fixed",
+      "members": []
+    }
+  ],
+  "sla": {
+    "assigned_first_touch": { "business_days": 7, "action": "recycle", "grace_days": 3 },
+    "contacted_no_reply": { "business_days": 14, "action": "recycle", "min_channels": 2 },
+    "working_no_activity": { "business_days": 30, "action": "notify" },
+    "working_final": { "business_days": 60, "action": "recycle" },
+    "quoted_or_sampled": { "action": "hold" }
+  },
+  "recycle": {
+    "cooldown_days": 7,
+    "exclude_last_owner": true,
+    "max_recycles": 2,
+    "after_max": "manual"
+  },
+  "holidays": {
+    "source": "python-holidays",
+    "countries": ["US", "GB", "DE", "FR", "IT", "ES", "NL", "CN"],
+    "manual_exceptions": []
+  }
+}

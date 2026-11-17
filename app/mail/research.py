@@ -13,7 +13,7 @@ from typing import Literal
 import uuid
 from pydantic import BaseModel, ConfigDict, Field
 from app.mail.research_store import ResearchStore
-from app.research_runner import JOB_POOL,COMPANY_WORKERS,run_company_research
+from app.research_runner import JOB_POOL,COMPANY_WORKERS,run_company_research,cache_paths
 
 ROOT=Path(__file__).resolve().parents[2]
 LOGGER=logging.getLogger('utide.mail.research')
@@ -38,6 +38,14 @@ _scheduled_lock=threading.Lock()
 
 
 def run_scoped_research(actor,batch_id,item,operation,query='',url=''):
+    if operation=='summary':
+        evidence=unified_batch_evidence(actor,batch_id,item)
+        if evidence is not None:return {'success':True,'evidence':evidence}
+        checkpoint=cache_paths(ROOT/'.private',actor,batch_id,item['id'],item['input']['company_name'],'batch')[-1]
+        if checkpoint.exists():
+            state=json.loads(checkpoint.read_text(encoding='utf-8'))
+            result=state.get('result',{})
+            return {'success':True,'evidence':result.get('evidence',state.get('evidence',{}))}
     started=time.monotonic()
     scope={'actor':actor,'task':f'batch:{batch_id}',
            'company':f'{item["id"]}:{item["input"]["company_name"]}'}
@@ -99,7 +107,8 @@ def _company_key(row):
     name=unicodedata.normalize('NFKC',str(row.get('company_name') or '')).casefold()
     name=''.join(ch for ch in name if ch.isalnum())
     website=str(row.get('website') or '').strip().lower().removeprefix('https://').removeprefix('http://').split('/')[0].removeprefix('www.')
-    return name+'|'+website
+    context=json.dumps([row.get('business_purpose',''),row.get('target_roles',[]),row.get('country','')],ensure_ascii=False,sort_keys=True)
+    return name+'|'+website+'|'+context
 
 
 def _run_batch(actor,address,batch_id,batch_service,research_store):
@@ -124,9 +133,10 @@ def _run_batch(actor,address,batch_id,batch_service,research_store):
                         raise PermissionError('mailbox_access_changed')
                     for linked in linked_rows:
                         research_store.set_item(actor,address,batch_id,linked['id'],'running',error='')
-                    original={'id':row['id'],'input':{'company_name':row['company_name'],'website':row.get('website') or ''}}
+                    original={'id':row['id'],'input':{key:row.get(key,[] if key=='target_roles' else '') or ([] if key=='target_roles' else '')
+                        for key in ('company_name','website','business_purpose','target_roles','country')}}
                     result=run_scoped_batch_research(actor,batch_id,original)
-                    state='completed' if result.get('success') else ('not_found' if result.get('error')=='no_exact_company_match' else 'failed')
+                    state='completed' if result.get('success') else ('not_found' if result.get('error') in ('no_exact_company_match','company_identity_unresolved') else 'failed')
                     error='' if state=='completed' else ('未找到可确认的公司匹配；请核对名称或补充官网。' if state=='not_found' else '调查未完成，请查看运行状态后再处理。')
                     for linked in linked_rows:
                         research_store.set_item(actor,address,batch_id,linked['id'],state,evidence=result,error=error)
@@ -186,17 +196,17 @@ def handle_research(principal,request,service=None,research_store=None,schedule=
     service=service or BatchService()
     address=service.authorize(principal,False)
     if data.action in ('batch_start','batch_status'):
+        if data.action=='batch_start':
+            from app.company_research import handle_company_research
+            return handle_company_research(principal,{'action':'company_start','batch_id':str(data.batch_id)},batch_service=service)
         store=research_store or ResearchStore()
-        if data.action=='batch_status':return _batch_status(store.get(principal.userid,address,str(data.batch_id)),data.offset,data.limit)
-        batch=service.store.get(principal.userid,address,str(data.batch_id))
-        job,created=store.start_or_get(principal.userid,address,batch)
-        if created:
-            (schedule or _schedule)(str(job['id']),principal.userid,address,str(data.batch_id),service,store)
-        elif job['state'] in ('queued','running'):
-            # Rerunning the same start is idempotent and resumes a worker lost to API restart.
-            (schedule or _schedule)(str(job['id']),principal.userid,address,str(data.batch_id),service,store)
-        return dict(type='result',job_id=str(job['id']),batch_id=str(data.batch_id),state=job['state'],
-            message='已提交名单公司调查；每家公司独立限额，最多3家公司并行。完成后用batch_status读取结果。')
+        from app.company_research import CompanyResearchStore,handle_company_research
+        unified=CompanyResearchStore();job=unified.find_batch(principal.userid,str(data.batch_id))
+        if job:
+            service.store.get(principal.userid,address,str(data.batch_id))
+            return handle_company_research(principal,{'action':'company_status','job_id':str(job['id']),
+                'offset':data.offset,'limit':data.limit},store=unified)
+        return _batch_status(store.get(principal.userid,address,str(data.batch_id)),data.offset,data.limit)
     batch=service.store.get(principal.userid,address,str(data.batch_id))
     item=next((r for r in batch['items'] if r['id']==data.item_id),None)
     if item is None: raise ValueError('本批次没有指定公司，请读取当前批次。')
@@ -221,3 +231,19 @@ def generation_evidence(actor,batch_id,item):
     if not result.get('success'):
         raise ValueError('调查摘要暂不可读取，请保留当前建议并联系管理员。')
     return result.get('evidence',{})
+
+
+def unified_batch_evidence(actor,batch_id,item):
+    from app.company_research import CompanyResearchStore,CompanyTarget,targets_key
+    directory=ROOT/'.private'/'mail_research'/hashlib.sha256(actor.encode()).hexdigest()[:32]
+    if not directory.exists():return None
+    job=CompanyResearchStore().find_batch(actor,str(batch_id))
+    if not job:return None
+    target=CompanyTarget(**{key:item['input'].get(key,[] if key=='target_roles' else '') for key in
+        ('company_name','website','business_purpose','target_roles','country')}).model_dump()
+    target['origin_batch_id']=str(batch_id)
+    row=next((row for row in job['items'] if targets_key(row)==targets_key(target)),None)
+    if not row:return {}
+    if row['state']!='completed':raise ValueError('公司调查尚未完成核对，请先完成company_step或明确改为不引用调查资料。')
+    evidence=dict(row.get('evidence') or {});evidence.pop('review_packet',None);evidence.pop('research',None)
+    return evidence

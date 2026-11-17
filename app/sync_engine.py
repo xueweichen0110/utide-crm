@@ -239,6 +239,16 @@ def build_wecom_values(record, field_map, field_types):
         #         raise ValueError(
         #             f"Invalid date_time value for '{db_field}': {value}"
         #         )
+        elif field_type == "text_date":
+            if isinstance(value, datetime):
+                from zoneinfo import ZoneInfo
+                if value.tzinfo is None:
+                    raise ValueError(f"Missing timezone for '{db_field}'")
+                value = value.astimezone(ZoneInfo("Asia/Shanghai")).date()
+            if not isinstance(value, date):
+                raise ValueError(f"Invalid text date for '{db_field}'")
+            values[wecom_field_id] = [{"type": "text", "text": value.isoformat()}]
+
         elif field_type == "date_time":
             if isinstance(value, date) and not isinstance(value, datetime):
                 value = datetime.combine(
@@ -340,7 +350,13 @@ def _sync_records(
         row_id = record["id"]
         display_code = record.get(code_field) or f"id={row_id}"
 
+        if str(record.get('sync_error') or '').startswith('ADD_RESULT_UNCONFIRMED:') and not record.get('wecom_record_id'):
+            print(f"Skipped {table_name} {display_code}: remote creation requires reconciliation")
+            continue
+        add_started = False
         try:
+            if not isinstance(webhook_url,str) or not webhook_url.startswith(('https://','http://')):
+                raise ValueError('CRM webhook is not configured')
             if validate_record:
                 validate_record(record)
 
@@ -361,6 +377,11 @@ def _sync_records(
                 record_id = existing_record_id
                 action = "Updated"
             else:
+                # Commit the uncertainty marker BEFORE HTTP. A crash after this point
+                # must not turn into a second remote creation on the next scheduler run.
+                mark_failed(conn, table_name, row_id, 'ADD_RESULT_UNCONFIRMED: creation attempt pending reconciliation')
+                conn.commit()
+                add_started = True
                 record_id = send_add_record(
                     webhook_url,
                     values,
@@ -384,7 +405,7 @@ def _sync_records(
                 conn,
                 table_name,
                 row_id,
-                exc,
+                "ADD_RESULT_UNCONFIRMED: remote creation outcome requires reconciliation" if add_started else exc,
             )
             conn.commit()
 
@@ -494,6 +515,7 @@ def get_pending_opportunities(conn):
             """
             SELECT
                 o.*,
+                ct.customer_id AS contact_customer_id,
                 c.wecom_record_id AS customer_wecom_record_id,
                 ct.wecom_record_id AS contact_wecom_record_id
             FROM opportunities o
@@ -517,6 +539,7 @@ def get_pending_opportunities(conn):
 
 
 def _validate_opportunity(opportunity):
+    _validate_related_customers(opportunity)
     if not opportunity.get("customer_wecom_record_id"):
         raise RuntimeError(
             f"Customer {opportunity['customer_id']} has not been synced to WeCom yet."
@@ -557,6 +580,8 @@ def get_pending_sales_activities(conn):
             """
             SELECT
                 sa.*,
+                ct.customer_id AS contact_customer_id,
+                o.customer_id AS opportunity_customer_id,
                 c.wecom_record_id AS customer_wecom_record_id,
                 ct.wecom_record_id AS contact_wecom_record_id,
                 o.wecom_record_id AS opportunity_wecom_record_id
@@ -590,6 +615,8 @@ def get_sales_activity_by_code(
             """
             SELECT
                 sa.*,
+                ct.customer_id AS contact_customer_id,
+                o.customer_id AS opportunity_customer_id,
 
                 c.wecom_record_id
                     AS customer_wecom_record_id,
@@ -619,6 +646,7 @@ def get_sales_activity_by_code(
         return cur.fetchall()
 
 def _validate_sales_activity(activity):
+    _validate_related_customers(activity)
     if not activity.get("customer_wecom_record_id"):
         raise RuntimeError(
             f"Customer {activity['customer_id']} has not been synced to WeCom yet."
@@ -654,6 +682,15 @@ def sync_sales_activities(conn, webhook_url):
         field_types=SALES_ACTIVITY_FIELD_TYPES,
         validate_record=_validate_sales_activity,
     )
+
+
+def _validate_related_customers(record):
+    customer_id=record.get('customer_id')
+    for kind,label in (('contact','联系人'),('opportunity','商机')):
+        if record.get(kind+'_id') is not None and (
+            customer_id is None or record.get(kind+'_customer_id')!=customer_id
+        ):
+            raise RuntimeError(f'关联{label}与本记录不属于同一客户，已停止同步；请管理员核对PG关联')
 
 def sync_sales_activity_by_code(
     conn,

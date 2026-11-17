@@ -15,6 +15,8 @@ from app.screening.lead_screening_runner import (
     PROMPT_VERSION,
     SYSTEM_PROMPT,
     get_client,
+    save_scoring_columns,
+    scoring_columns,
     validate_v2_result,
 )
 from app.sync_engine import sync_candidate_screening_results

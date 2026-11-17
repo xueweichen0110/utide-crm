@@ -16,6 +16,37 @@ def workbook(rows, sheets=1, formula=False):
 
 
 class XlsxTests(unittest.TestCase):
+    def test_common_export_headers_are_not_tied_to_our_template(self):
+        result=self.parse([['Company Name','Contact Person','Email Address','Website URL'],
+            ['Olympia Pharmacy','Jane Smith','jane@example.test','https://example.test']])
+        self.assertEqual(result['rows'][0]['input']['company_name'],'Olympia Pharmacy')
+        self.assertEqual(result['rows'][0]['input']['contact_name'],'Jane Smith')
+        self.assertEqual(result['rows'][0]['input']['email'],'jane@example.test')
+
+    def test_explicit_mapping_handles_unknown_headers_and_preserves_cell_provenance(self):
+        from app.mail.batch_xlsx import parse_batch_xlsx
+        result=parse_batch_xlsx(workbook([['潜在合作方','对接人员','工作地址'],
+            ['Olympia Pharmacy','Jane Smith','jane@example.test']]),'custom.xlsx',
+            mapping={'company_name':'A','contact_name':'B','email':'C'},header_row=1)
+        row=result['rows'][0]
+        self.assertEqual(row['input']['email'],'jane@example.test')
+        self.assertEqual(row['input']['source_cells']['email']['cell'],'C2')
+        self.assertEqual(result['import_mapping']['header_row'],1)
+
+    def test_no_header_mapping_is_explicit_and_duplicate_column_mapping_is_rejected(self):
+        from app.mail.batch_xlsx import parse_batch_xlsx
+        content=workbook([['Olympia Pharmacy','jane@example.test']])
+        result=parse_batch_xlsx(content,'custom.xlsx',mapping={'company_name':'A','email':'B'},header_row=0)
+        self.assertEqual(result['rows'][0]['row_number'],1)
+        with self.assertRaises(ValueError):
+            parse_batch_xlsx(content,'custom.xlsx',mapping={'company_name':'A','email':'A'},header_row=0)
+
+    def test_unknown_headers_offer_real_workbook_structure_instead_of_guessing_fields(self):
+        from app.mail.batch_xlsx import inspect_workbook
+        result=inspect_workbook(workbook([['合作单位','业务对接','联系地址'],['Olympia','Jane','jane@example.test']]),'custom.xlsx')
+        self.assertEqual(result['sheets'][0]['name'],'Sheet1')
+        self.assertEqual(result['rows'][1]['cells']['B'],'Jane')
+
     def test_title_rows_and_blank_padded_template_find_the_actual_header(self):
         result=self.parse([[],['一、客户基础信息'],['客户编号','公司名称','邮箱','联系人'],[1,'甲公司','a@example.test','甲'],[2,'乙公司','','乙']])
         self.assertEqual(len(result['rows']),2)

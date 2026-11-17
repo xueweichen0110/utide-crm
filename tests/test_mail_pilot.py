@@ -51,7 +51,8 @@ class PilotConfigurationTests(unittest.TestCase):
             token=mail_setup.issue('pilot-a').split('#')[1]
             mail_setup.save_account(token,'synthetic-secret','Sales A',365)
             store.return_value.request_sync.assert_not_called()
-            self.assertNotIn('signature',mail_setup.saved_account('pilot-a'))
+            self.assertEqual(mail_setup.saved_account('pilot-a')['signature'],'Sales A')
+            self.assertEqual(mail_setup.signature_pair('pilot-a'),('Sales A',None))
             with self.assertRaises(ValueError): mail_setup.token_actor(token)
 
     def test_binding_does_not_depend_on_sync_database(self):
@@ -71,7 +72,8 @@ class PilotConfigurationTests(unittest.TestCase):
             self.assertEqual(result['sync_status'],'not_requested')
             store.return_value.request_sync.assert_not_called()
             self.assertIn('已保存',result['message'])
-            self.assertNotIn('signature',mail_setup.saved_account('pilot-a'))
+            self.assertEqual(mail_setup.saved_account('pilot-a')['signature'],'Sales A')
+            self.assertEqual(mail_setup.signature_pair('pilot-a'),('Sales A',None))
 
 
 class FakeStore:
@@ -435,7 +437,10 @@ class MailParsingTests(unittest.TestCase):
         self.assertIsNone(params[13])
         self.assertEqual(params[14],now)
         self.assertEqual(params[15],'sent')
-        self.assertIsNone(params[-1])
+        self.assertEqual(params[-1].obj,{'mail_classification':'needs_review',
+                                       'filter_reason':'legacy','body_omitted':False})
+        self.assertFalse(any('outreach_email_events' in call.args[0]
+                             for call in conn.cursor.return_value.__enter__.return_value.execute.call_args_list))
 
     def test_modified_sent_body_and_missing_message_id_are_preserved(self):
         from app.mail.sync import parse_message

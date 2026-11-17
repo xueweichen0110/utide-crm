@@ -1,4 +1,5 @@
 import { type ToolPluginFactoryContext } from 'openclaw/plugin-sdk/tool-plugin';
+export declare function prettyPreview(preview: Record<string, unknown> | null | undefined): string;
 export declare function validConfirmation(value: unknown): boolean;
 export declare function rejectIdentity(value: unknown): void;
 export declare function sender(ctx: ToolPluginFactoryContext<Record<string, never>>['toolContext']): string;

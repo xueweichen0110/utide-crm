@@ -18,7 +18,7 @@ def cache_paths(private_root,actor,batch_id,item_id,company):
     actor_dir=hashlib.sha256(actor.encode()).hexdigest()[:32]
     scope=json.dumps([actor,f'batch:{batch_id}',f'{item_id}:{company}'],ensure_ascii=False,separators=(',',':'))
     base=Path(private_root)/'mail_research'/actor_dir
-    return [base/(hashlib.sha256((kind+'\n'+scope).encode()).hexdigest()+'.json') for kind in ('search','fetch')]
+    return [base/(hashlib.sha256((kind+'\n'+scope).encode()).hexdigest()+'.json') for kind in ('search','fetch','render','quality')]
 
 
 def prune(conn,database,private_root,apply=False,now=None):

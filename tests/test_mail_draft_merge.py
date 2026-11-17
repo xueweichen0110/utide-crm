@@ -104,6 +104,50 @@ class LiveDraftWorkflowTests(unittest.TestCase):
         self.assertIn('manual notes',report['message'])
         self.assertEqual(len(self.store.actions),1);self.assertEqual(len(self.box.appended),1)
 
+    def test_channel_edit_with_body_only_keeps_subject_and_recipient(self):
+        """The channel sends only the changed field; the rest must survive."""
+        _,saved=self.existing('date\n\nnotes')
+        self.box.source=self.box.source.replace(b'notes',b'manual notes')
+        result=self.service.save_reviewed(self.a,{'action':'draft','edit_id':saved['draft_id'],
+            'body':'new date\n\nnotes'})
+        self.assertEqual(result['state'],'draft_created')
+        self.assertEqual(result['data']['subject'],self.request['subject'])
+        self.assertEqual(result['data']['to'],self.request['to'])
+        self.assertIn('new date',result['data']['body'])
+        self.assertIn('manual notes',result['data']['body'])
+        self.assertEqual(len(self.box.appended),2)
+
+    def test_channel_edit_with_subject_only_keeps_body(self):
+        _,saved=self.existing('date\n\nnotes')
+        result=self.service.save_reviewed(self.a,{'action':'draft','edit_id':saved['draft_id'],
+            'subject':'Renamed'})
+        self.assertEqual(result['state'],'draft_created')
+        self.assertEqual(result['data']['subject'],'Renamed')
+        self.assertEqual(result['data']['body'],'date\n\nnotes')
+
+    def test_channel_edit_keeps_linked_target_and_thread(self):
+        """Omitting structural fields must not drop the CRM link or reply headers."""
+        _,saved=self.existing()
+        result=self.service.save_reviewed(self.a,{'action':'draft','edit_id':saved['draft_id'],
+            'body':'changed'})
+        self.assertEqual(result['state'],'draft_created')
+        stored=next(row for row in self.store.actions.values() if str(row['id'])==saved['draft_id'])
+        self.assertEqual(stored['payload'].get('target_kind'),self.request['target_kind'])
+        self.assertEqual(stored['payload'].get('target_id'),self.request['target_id'])
+        self.assertEqual(stored['payload'].get('to'),self.request['to'])
+
+    def test_channel_edit_without_any_field_is_rejected(self):
+        _,saved=self.existing()
+        with self.assertRaises(ValueError):
+            self.service.save_reviewed(self.a,{'action':'draft','edit_id':saved['draft_id']})
+        self.assertEqual(len(self.box.appended),1)
+
+    def test_channel_edit_with_explicit_empty_body_is_rejected(self):
+        _,saved=self.existing()
+        with self.assertRaises(ValueError):
+            self.service.save_reviewed(self.a,{'action':'draft','edit_id':saved['draft_id'],'body':'   '})
+        self.assertEqual(len(self.box.appended),1)
+
     def test_changed_during_append_never_deletes_old_or_retries(self):
         request,saved=self.existing('Monday')
         append=self.box.append

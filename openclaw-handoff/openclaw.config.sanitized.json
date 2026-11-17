@@ -40,7 +40,8 @@
             "utide_search_ai_customers",
             "utide_sales_intake",
             "utide_agent_command",
-            "utide_search_intelligence",
+            "utide_read_file",
+          "utide_search_intelligence",
             "message",
             "web_search",
             "web_fetch"
@@ -89,7 +90,8 @@
     "profile": "coding",
     "alsoAllow": [
       "wecom_mcp",
-      "utide_search_intelligence",
+      "utide_read_file",
+          "utide_search_intelligence",
       "bundle-mcp",
       "pdf"
     ],
@@ -112,6 +114,7 @@
     "sandbox": {
       "tools": {
         "alsoAllow": [
+          "utide_read_file",
           "utide_search_intelligence"
         ]
       }

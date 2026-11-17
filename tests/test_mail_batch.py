@@ -15,12 +15,16 @@ class MemoryBatches:
     def __init__(self): self.batches={}
     @contextmanager
     def lock(self,*args,**kwargs): yield
+    def find_by_file(self,actor,mailbox,file_hash,sheet=None):
+        return next((b['id'] for b in self.batches.values()
+            if b['actor_userid']==actor and b['mailbox']==mailbox and b['file_hash']==file_hash
+            and (sheet is None or b.get('sheet')==sheet)),None)
     def create(self,actor,mailbox,filename,preview):
         for b in self.batches.values():
-            if b['actor_userid']==actor and b['file_hash']==preview['file_hash']: return b['id']
+            if (b['actor_userid'],b['mailbox'],b['file_hash'],b.get('sheet'))==(actor,mailbox,preview['file_hash'],preview['sheet']): return b['id']
         key=str(len(self.batches)+1)
         self.batches[key]=dict(id=key,actor_userid=actor,mailbox=mailbox,state='preview',snapshot=None,confirmation=None,
-            file_hash=preview['file_hash'],items=[dict(r,id=i,version=1,subject='',body='',action_id=None,target_id=None) for i,r in enumerate(preview['rows'],1)])
+            sheet=preview['sheet'],file_hash=preview['file_hash'],items=[dict(r,id=i,version=1,subject='',body='',action_id=None,target_id=None) for i,r in enumerate(preview['rows'],1)])
         return key
     def get(self,actor,mailbox,bid):
         b=self.batches[bid]
@@ -37,6 +41,7 @@ class MemoryBatches:
         b=self.batches[bid]
         i=next(i for i in b['items'] if i['id']==iid)
         if i['version']!=version: raise ValueError('version')
+        if i['state'] not in ('ready','suggested','excluded','failed'): raise ValueError('state')
         i.update(subject=subject,body=body,state='excluded' if exclude else 'suggested',version=version+1,action_id=None)
         b.update(state='ready',confirmation=None,snapshot=None)
     def claim_confirmation(self,actor,mailbox,digest):
@@ -54,6 +59,57 @@ class Inline:
 
 
 class BatchTests(unittest.TestCase):
+    def test_interrupted_legacy_done_batch_can_resume_without_duplicate_drafts(self):
+        bid=self.service.upload(self.p,'sample.xlsx',self.preview)['batch_id']
+        self.service.handle(self.p,dict(action='generate',batch_id=bid,item_ids=[1]))
+        self.service.handle(self.p,dict(action='review',batch_id=bid,items=[dict(id=1,version=1)]),
+                            grant={'intent':'save','task':'original:'+bid})
+        batch=self.store.batches[bid]
+        saved_count=len(self.box.appended)
+        # A pre-execution interruption in an old release could mark the batch done.
+        batch['items'][0].update(state='failed',action_id=None)
+        batch['state']='done'
+        self.service.handle(self.p,dict(action='resume',batch_id=bid))
+        self.assertEqual(len(self.box.appended),saved_count)
+        self.assertEqual(batch['state'],'done')
+
+    def test_current_agent_can_submit_single_body_to_ungenerated_batch_row(self):
+        bid=self.service.upload(self.p,'sample.xlsx',self.preview)['batch_id']
+        self.service.generator=lambda *args: self.fail('No second model call')
+        self.service.handle(self.p,dict(action='edit',batch_id=bid,item_id=1,version=1,subject='Samples',body='Hello Acme'))
+        self.service.handle(self.p,dict(action='review',batch_id=bid,items=[dict(id=1,version=2)]),
+            grant={'intent':'save','task':'task:'+bid})
+        self.assertEqual(len(self.box.appended),1)
+        self.assertEqual(self.store.batches[bid]['items'][0]['state'],'draft_created')
+    def test_hundred_drafts_generate_and_save_in_ten_groups_without_duplicates(self):
+        data=workbook([['company','email']]+[[f'Company {i}',f'client{i}@example.test'] for i in range(1,101)])
+        bid=self.service.upload(self.p,'hundred.xlsx',data)['batch_id']
+        self.service.handle(self.p,dict(action='generate',batch_id=bid,item_ids=list(range(1,101))))
+        self.assertEqual(sum(r['state']=='suggested' for r in self.store.batches[bid]['items']),100)
+        for start in range(1,101,10):
+            self.service.handle(self.p,dict(action='review',batch_id=bid,
+                items=[dict(id=i,version=1) for i in range(start,start+10)]),grant={'intent':'save','task':'original:'+bid})
+        self.assertEqual(len(self.box.appended),100)
+        self.assertEqual(sum(r['state']=='draft_created' for r in self.store.batches[bid]['items']),100)
+        with self.assertRaises(ValueError):self.service.handle(self.p,dict(action='resume',batch_id=bid))
+        self.assertEqual(len(self.box.appended),100)
+
+    def test_definite_item_failure_continues_other_drafts(self):
+        self.preview=workbook([['company','email'],['Acme','a@example.test'],['Beta','b@example.test']])
+        bid=self.service.upload(self.p,'two.xlsx',self.preview)['batch_id']
+        self.service.handle(self.p,dict(action='generate',batch_id=bid,item_ids=[1,2]))
+        execute=self.pilot.execute_reviewed_action
+        calls=[]
+        def fail_first(p,address,action,guard):
+            calls.append(action['payload']['to'])
+            if len(calls)==1:return dict(state='failed')
+            return execute(p,address,action,guard)
+        self.pilot.execute_reviewed_action=fail_first
+        result=self.service.handle(self.p,dict(action='review',batch_id=bid,items=[dict(id=i,version=1) for i in (1,2)]))
+        self.service.confirm(self.p,result['confirmation_token'])
+        self.assertEqual(calls,['a@example.test','b@example.test'])
+        self.assertEqual([r['state'] for r in self.store.batches[bid]['items']],['failed','draft_created'])
+
     def test_legacy_missing_email_row_can_generate_only_after_explicit_request(self):
         bid=self.service.upload(self.p,'sample.xlsx',self.preview)['batch_id']
         row=self.store.batches[bid]['items'][0]

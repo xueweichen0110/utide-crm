@@ -94,8 +94,10 @@ def _check_layout(current,proposed,opcodes,new):
             if a<b and c<d and old_line(a)!=new_line(c):raise ValueError('Changed paragraph layout')
 
 
-def update_html(source,current,proposed):
+def _update_html(source,current,proposed):
     """Refuse mismatched/ambiguous HTML instead of dropping formatting or links."""
+    current=current.replace('\r\n','\n')
+    proposed=proposed.replace('\r\n','\n')
     mapped=_TextMap(source)
     if _canonical(mapped.text)!=_canonical(current):
         raise ValueError('Plain and HTML content differ')
@@ -131,4 +133,23 @@ def update_html(source,current,proposed):
     for start,end,value in sorted(edits,reverse=True):result=result[:start]+value+result[end:]
     if _canonical(_TextMap(result).text)!=_canonical(proposed):
         raise ValueError('HTML edit could not preserve visible content')
+    return result
+
+
+def update_html(source,current,proposed):
+    from app.mail.draft_merge import _diagnostic
+    try:
+        result=_update_html(source,current,proposed)
+    except ValueError as error:
+        # Mapper errors are fixed literals; export no arbitrary exception text.
+        reasons={'HTML too large','Active HTML is not editable','HTML too fragmented',
+            'Line layout changes require mailbox editing','Indentation changes cannot be mapped safely',
+            'Word moved between lines','Whitespace changes cannot be mapped safely',
+            'Edit spans multiple paragraphs','Changed paragraph layout','Plain and HTML content differ',
+            'Preformatted HTML and plain layout differ','No HTML insertion anchor',
+            'Protected HTML insertion anchor','Link text changes require mailbox review',
+            'Overlapping HTML edits','HTML edit could not preserve visible content'}
+        _diagnostic('html_rejected',reason=str(error) if str(error) in reasons else 'unclassified')
+        raise
+    _diagnostic('html_verified',changed=source!=result)
     return result

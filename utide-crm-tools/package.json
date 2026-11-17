@@ -1,6 +1,6 @@
 {
   "name": "openclaw-plugin-utide-crm-tools",
-  "version": "0.1.9",
+  "version": "0.1.17",
   "type": "module",
   "private": true,
   "scripts": {
@@ -19,7 +19,18 @@
     "save-grant.mjs",
     "save-grant.d.mts",
     "turn-guard.mjs",
-    "turn-guard.d.mts"
+    "turn-guard.d.mts",
+    "conversation.mjs",
+    "conversation.d.mts",
+    "mail-review.mjs",
+    "mail-review.d.mts",
+    "crm-review.mjs",
+    "review-renderer.mjs",
+    "review-renderer.d.mts",
+    "review-card.mjs",
+    "intake-normalization.mjs",
+    "intake-normalization.d.mts",
+    "crm-review.d.mts"
   ],
   "peerDependencies": {
     "openclaw": "2026.9.5"

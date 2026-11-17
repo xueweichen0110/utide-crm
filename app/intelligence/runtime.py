@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.db import get_connection
-from app.intelligence.crm_sync import TABLES, load_configs, lookup_matches, sync_once
+from app.intelligence.crm_sync import TABLES, SYNC_TABLES, load_configs, lookup_matches, sync_once
 
 LOG = logging.getLogger('intelligence-runtime')
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +73,7 @@ def build_scheduler(mode):
     scheduler = BackgroundScheduler(timezone=ZoneInfo(os.getenv('SCHEDULER_TIMEZONE', 'Asia/Shanghai')))
     options = dict(id=mode, max_instances=1, coalesce=True, misfire_grace_time=1800)
     if mode == 'collector':
-        hours = sorted({int(h.strip()) for h in os.getenv('MARKET_INTELLIGENCE_HOURS', '9,12,21').split(',')})
+        hours = sorted({int(h.strip()) for h in os.getenv('MARKET_INTELLIGENCE_HOURS', '9').split(',')})
         if not hours or any(h < 0 or h > 23 for h in hours):
             raise ValueError('MARKET_INTELLIGENCE_HOURS must contain hours 0..23')
         scheduler.add_job(run_job, 'cron', hour=','.join(map(str, hours)), minute=0,
@@ -214,7 +214,7 @@ def status():
     result = {}
     with connect() as conn:
         with conn.cursor() as cur:
-            for table in TABLES:
+            for table in SYNC_TABLES:
                 cur.execute(f'SELECT sync_status, count(*) FROM {table} GROUP BY sync_status')
                 counts = {str(r[0]): r[1] for r in cur.fetchall()}
                 cur.execute(f'SELECT id, {TABLES[table]}, sync_status, sync_error FROM {table} '

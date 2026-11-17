@@ -1,5 +1,10 @@
 # Batch scoring
 
+> **注意：本文件描述的口径与当前代码不一致，不能作为验收依据（2026-11-07 核对）。**
+> 文中的 Fit 50 / Intent 25 / Contactability 15 / Confidence 10 与 S≥85 / A≥70 / B≥50
+> 在仓库任何代码中都不存在；`scripts/batch_score_leads.py` 实际为 40/30/20/10 与
+> S≥90 / A≥75 / B≥55 / C≥35。线上生效的打分口径见 `docs/lead-scoring-spec.md`（V4）。
+
 Run from the project directory:
 
 ```sh

@@ -173,12 +173,10 @@ def admin_userids():
             return [row[0] for row in cur.fetchall()]
 
 
-def queue_bot_notification(message, kind='business'):
-    recipients = admin_userids()
-    if kind == 'technical_error':
-        recipients = [userid for userid in recipients if userid == 'cxw']
+def queue_notification(message, recipients, kind='business'):
+    recipients = list(dict.fromkeys(r for r in recipients if r))
     if not recipients:
-        logger.warning("邮箱监控有变化，但没有启用的企微管理员可接收通知。")
+        logger.warning("有通知待推送，但没有可接收的企微用户。")
         return
     item = {
         "kind": kind,
@@ -188,6 +186,13 @@ def queue_bot_notification(message, kind='business'):
     }
     with open(BOT_NOTIFICATION_QUEUE, "a", encoding="utf-8") as queue:
         queue.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+def queue_bot_notification(message, kind='business'):
+    recipients = admin_userids()
+    if kind == 'technical_error':
+        recipients = [userid for userid in recipients if userid == 'cxw']
+    queue_notification(message, recipients, kind)
 
 
 def email_reply_monitor_job():
@@ -202,6 +207,11 @@ def email_reply_monitor_job():
         )
         if (summary["sent_matches"] or summary["reply_matches"] or rate_changed
                 or summary.get('auto_reply_matches') or summary.get('failure_matches')):
+            ps_lines = "\n".join(
+                f"  · {r['salesperson_userid']}：发送 {r['sent_without_known_bounce']}，回复 {r['replied']}"
+                + (f"，回复率 {r['reply_rate']}%" if r['reply_rate'] is not None else "")
+                for r in summary.get('per_salesperson') or []
+            )
             queue_bot_notification(
                 "企微邮箱监控更新\n"
                 f"新发送匹配：{summary['sent_matches']}\n"
@@ -209,6 +219,7 @@ def email_reply_monitor_job():
                 f"自动回复：{summary.get('auto_reply_matches', 0)}；投递通知：{summary.get('failure_matches', 0)}\n"
                 f"人工确认回复率：{summary['replied']}/{summary.get('sent_without_known_bounce', summary['sent'])} "
                 f"({summary['reply_rate']}%)；分母为已发送且无已知退信客户，不代表确认送达。"
+                + ("\n按销售分组：\n" + ps_lines if ps_lines else "")
             )
         save_email_monitor_state(summary)
         failure_state = EMAIL_MONITOR_STATE.with_suffix('.failure.json')
@@ -239,8 +250,73 @@ def notify_monitor_failure(exc):
     temp.replace(failure_state)
 
 
+def mail_followup_job():
+    logger.info("开始执行外联跟进计时...")
+    try:
+        from app.mail.followup import (
+            refresh_followups, due_briefs, mark_briefed, sales_brief, admin_summary,
+        )
+        refresh_followups()
+        briefs = due_briefs()
+        admins = admin_userids()
+        summary = admin_summary(briefs)
+        if summary:
+            queue_notification(summary, admins)
+        by_actor = {}
+        for row in briefs:
+            by_actor.setdefault(row['actor_userid'], []).append(row)
+        for actor, rows in by_actor.items():
+            queue_notification('\n\n'.join(sales_brief(r) for r in rows), [actor])
+        for row in briefs:
+            mark_briefed(row['actor_userid'], row['mailbox'], row['recipient_email'])
+        logger.info("外联跟进计时完成，到期 %d 位。", len(briefs))
+    except Exception:
+        logger.exception("外联跟进计时任务异常。")
+
+
+def mail_workbench_job():
+    """One five-minute pass over the same scheduler: sync, link, project.
+
+    Disabled by default. It never sends mail and never creates CRM objects.
+    """
+    if os.getenv("UTIDE_MAIL_WORKBENCH_SYNC_ENABLED") != "1":
+        return
+    users = [value.strip() for value in (os.getenv("UTIDE_MAIL_CRM_USERS") or "").split(",") if value.strip()]
+    if not users:
+        logger.warning("邮件跟进同步已启用，但未配置 UTIDE_MAIL_CRM_USERS；本轮跳过。")
+        return
+    from app.access_control import load_principal
+    from app.mail.accounts import authorize_mail
+    from app.mail.crm_projection import sync_mail_crm
+    from app.mail.prospects import ProspectService
+    from app.mail.sync import sync_user
+    for actor in users:
+        try:
+            logger.info("邮件跟进同步：开始同步 %s 的本人邮箱。", actor)
+            sync_user(actor)
+        except Exception as exc:
+            logger.warning("邮件跟进同步：%s 邮箱同步失败（%s），保留断点；本轮继续其他账号。",
+                           actor, type(exc).__name__)
+        try:
+            principal = load_principal(actor)
+            mailbox = authorize_mail(actor, "read", principal)
+            counts = ProspectService().link_sent_mail(actor, mailbox)
+            logger.info("邮件跟进同步：%s 的待触达关联结果 %s。", actor, counts)
+        except Exception:
+            logger.exception("邮件跟进同步：%s 的待触达关联失败。", actor)
+        try:
+            logger.info("邮件跟进同步：%s 的邮件工作台写入结果 %s。", actor, sync_mail_crm(actor))
+        except Exception:
+            logger.exception("邮件跟进同步：%s 的邮件工作台写入失败。", actor)
+        try:
+            logger.info("邮件跟进同步：%s 的待触达工作台写入结果 %s。",
+                        actor, ProspectService().sync_projection(actor))
+        except Exception:
+            logger.exception("邮件跟进同步：%s 的待触达工作台写入失败。", actor)
+
+
 def _intelligence_hours():
-    raw_hours = os.getenv("MARKET_INTELLIGENCE_HOURS", "9,12,21")
+    raw_hours = os.getenv("MARKET_INTELLIGENCE_HOURS", "9")
     try:
         hours = sorted({int(value.strip()) for value in raw_hours.split(",")})
     except ValueError as exc:
@@ -263,7 +339,7 @@ def build_scheduler(mode="all"):
     )
     sync_seconds = 0
     if mode == "all":
-        sync_seconds = max(10, int(os.getenv("CRM_SYNC_INTERVAL_SECONDS", "900")))
+        sync_seconds = max(10, int(os.getenv("CRM_SYNC_INTERVAL_SECONDS", "300")))
         scheduler.add_job(
             sync_job,
             "interval",
@@ -288,7 +364,7 @@ def build_scheduler(mode="all"):
     monitor_minutes = 0
     if mode == "all":
         monitor_minutes = max(
-            5, int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "60"))
+            5, int(os.getenv("WECOM_EMAIL_MONITOR_INTERVAL_MINUTES", "5"))
         )
         scheduler.add_job(
             email_reply_monitor_job,
@@ -300,7 +376,38 @@ def build_scheduler(mode="all"):
             max_instances=1,
             coalesce=True,
         )
-    return scheduler, sync_seconds, hours, monitor_minutes, timezone_name
+    followup_minutes = 0
+    if mode == "all":
+        followup_minutes = max(
+            30, int(os.getenv("WECOM_MAIL_FOLLOWUP_INTERVAL_MINUTES", "360"))
+        )
+        scheduler.add_job(
+            mail_followup_job,
+            "interval",
+            minutes=followup_minutes,
+            id="mail_followup_job",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone) + timedelta(seconds=20),
+            max_instances=1,
+            coalesce=True,
+        )
+    workbench_minutes = 0
+    if mode == "all":
+        workbench_minutes = max(
+            5, int(os.getenv("UTIDE_MAIL_WORKBENCH_INTERVAL_MINUTES", "5"))
+        )
+        scheduler.add_job(
+            mail_workbench_job,
+            "interval",
+            minutes=workbench_minutes,
+            id="mail_workbench_job",
+            replace_existing=True,
+            next_run_time=datetime.now(timezone) + timedelta(seconds=40),
+            max_instances=1,
+            coalesce=True,
+        )
+    return (scheduler, sync_seconds, hours, monitor_minutes, followup_minutes,
+            workbench_minutes, timezone_name)
 
 
 def main():
@@ -308,7 +415,7 @@ def main():
     parser.add_argument("--mode", choices=("all", "intelligence"), default="all")
     args = parser.parse_args()
     clean_old_logs()
-    scheduler, sync_seconds, hours, monitor_minutes, timezone_name = build_scheduler(args.mode)
+    scheduler, sync_seconds, hours, monitor_minutes, followup_minutes, workbench_minutes, timezone_name = build_scheduler(args.mode)
     scheduler.start()
     if args.mode == "intelligence":
         logger.info("市场情报独立调度启动：每天 %s；时区 %s。",
@@ -316,10 +423,12 @@ def main():
     else:
         logger.info(
             "Scheduler 启动：CRM sync 每 %d 秒；市场情报每天 %s；"
-            "邮箱监控每 %d 分钟；时区 %s。",
+            "邮箱监控每 %d 分钟；外联跟进每 %d 分钟；邮件跟进同步每 %d 分钟；时区 %s。",
             sync_seconds,
             ",".join(f"{hour:02d}:00" for hour in hours),
             monitor_minutes,
+            followup_minutes,
+            workbench_minutes,
             timezone_name,
         )
     try:

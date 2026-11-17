@@ -1,6 +1,6 @@
 # Utide首次触达邮件：参考与要求
 
-V1.0｜2026-10-19｜适用：海外B2B客户首次开发邮件。生成草稿，不代表授权发送。
+V1.1｜2026-10-31｜适用：海外B2B客户首次开发邮件及无回复跟进。生成草稿，不代表授权发送。
 
 ## 1. 写作要求
 
@@ -87,6 +87,53 @@ Best regards,
 [Sender]
 [Title] | Utide Bio
 [Email] | [Website]
+
+## 3.1 跟进与关闭循环（无回复时）
+
+首封发出后无回复时，按 D+4 / D+10 生成跟进与关闭短稿；均为一至两句、单一动作，不重复公司介绍，不把全面信息塞进正文——技术手册、产品目录等资料作为下一步的交付物（附件、链接或第二封）承载。仍无回复则暂停至少 30 天，不持续追发。文案默认英文，客户语言偏好优先（巴西可复用下方葡语示例）。
+
+### D+4 第一次跟进（确认送达＋可发资料）
+
+英文：
+
+Hi [Name],
+
+Just following up to confirm this reached the right person on your team.
+I can share a concise technical pack and a short list of items for review.
+
+Best regards,
+[Sender] | Utide Bio
+
+葡语：
+
+Olá, [NOME]. Gostaria apenas de confirmar se esta proposta de fornecimento chegou à pessoa responsável. Posso enviar a ficha técnica e uma lista curta de itens para avaliação.
+
+### D+10 关闭循环（礼貌收尾）
+
+英文：
+
+Hi [Name],
+
+I'll close the loop for now. If research peptides or custom synthesis become relevant later, I'm happy to reconnect.
+
+Best regards,
+[Sender] | Utide Bio
+
+葡语：
+
+Olá, [NOME]. Encerrando meu contato por enquanto. Se houver interesse futuro em peptídeos para pesquisa ou síntese sob encomenda, ficarei à disposição.
+
+## 3.2 可选合规话术块（按需触发，不作为固定段落）
+
+仅在「客户属于科研渠道/研究所用途」或「涉及研究多肽（BPC-157、MOTS-c、KPV、Semax、Selank、Amycretin）」时，附加下方的 RUO 话术；对药企、仿制药商、Biotech/CDMO、专业 API 代理商，或采购新兴市场 API（Retatrutide、Tirzepatide）的客户，不要写 research use only、不提供成品等限定。合规话术作为可选附加句，不计入第 1 节的三句核心句配额。
+
+科研 / RUO 版：
+
+Supplied for research use only (RUO). Batch documentation is available (CoA, HPLC, LC-MS, SDS). We do not supply finished products or promote human use; cooperation is subject to end-use confirmation and applicable import requirements.
+
+供应链 / 文件支持版（进口商、API 渠道，不带 RUO）：
+
+We can support ongoing replenishment or serve as an additional source, with batch documentation (CoA, HPLC, LC-MS, SDS) and regulatory document support confirmed per project.
 
 ## 4. 信息不足时的处理
 

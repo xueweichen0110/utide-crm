@@ -105,6 +105,26 @@ class ScopeTests(unittest.TestCase):
                 self.assertEqual(writer.call_args.args[2], [2])
                 self.assertEqual(load_scope(p)['done']['lead_signals'], [1, 2])
 
+    def test_run_table_is_not_written_to_crm(self):
+        from app.intelligence.scopes import consume_scopes, write_scope, load_scope
+        conn = MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (True,)
+        with tempfile.TemporaryDirectory() as d:
+            directory = Path(d)
+            p = directory / 'scope.json'
+            write_scope(p, self.ready())
+            with patch('app.intelligence.scopes.scope_directory', return_value=directory), \
+                 patch('app.intelligence.scopes.completed_ids', return_value=[]), \
+                 patch('app.intelligence.crm_sync.load_configs', return_value=self.configs()), \
+                 patch('app.intelligence.history.load_registry', return_value={}), \
+                 patch('app.intelligence.cli_reader.check_cooldown'), \
+                 patch('app.intelligence.cli_reader.validate_fields'), \
+                 patch('app.intelligence.scoped_writer.sync_scope_batch', return_value=dict(synced=2)) as writer:
+                consume_scopes(conn)
+                self.assertEqual(writer.call_count, 1)
+                self.assertEqual(writer.call_args.args[1].table, 'lead_signals')
+                self.assertEqual(load_scope(p)['done']['intelligence_runs'], [101])
+
     def test_scope_file_preserves_only_explicit_ids(self):
         from app.intelligence.scopes import write_scope, load_scope
         with tempfile.TemporaryDirectory() as d:

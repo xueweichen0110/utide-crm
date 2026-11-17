@@ -27,8 +27,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(all(hashlib.sha256(files[name]).hexdigest() == digest
                             for name, digest in manifest.items()))
         mapping = json.loads(files['field-mappings.json'])
+        self.assertEqual(set(mapping), {'lead_signals'})
         self.assertEqual(mapping['lead_signals']['market_intelligence_code']['id'], 'f3TNvT')
-        self.assertEqual(mapping['intelligence_runs']['run_code']['id'], 'fLsFcA')
+        self.assertNotIn('UPDATE-', ''.join(files))
         self.assertNotIn('REQUIRED_', files['field-mappings.json'].decode())
 
     def test_extract_and_run_without_parent_project(self):

@@ -89,6 +89,24 @@ def sync_pending(actor, pending, stop):
             processed = result.get('processed', 0)
             details={key:result[key] for key in ('error_type','sqlstate','constraint') if result.get(key)}
             report('sync', actor, status=status, processed=processed,**details)
+            if status=='ok':
+                try:
+                    from app.mail.sales_intake import sync_sales_mail
+                    intake=sync_sales_mail(actor)
+                    if intake.get('counts'):report('sales_mail_intake',actor,counts=intake['counts'])
+                    if intake.get('has_more') and any(intake.get('counts',{}).get(state) for state in ('linked','excluded','needs_review')):
+                        pending.set()
+                except Exception as error:report('sales_mail_intake_error',actor,error_type=type(error).__name__)
+                try:
+                    from app.mail.cleanup import CleanupRepository
+                    count=CleanupRepository().expire(actor,authorize_mail(actor,'read'))
+                    if count:report('pending_expired',actor,count=count)
+                except Exception as error:report('pending_cleanup_error',actor,error_type=type(error).__name__)
+                try:
+                    from app.mail.crm_projection import sync_mail_crm
+                    projected=sync_mail_crm(actor)
+                    if projected.get('counts'):report('crm_mail_sync',actor,counts=projected['counts'])
+                except Exception as error:report('crm_mail_sync_error',actor,error_type=type(error).__name__)
             if status != 'ok':
                 pending.set()
                 stop.wait(RETRY_SECONDS)

@@ -1,0 +1,7 @@
+# Add after the existing managed/image Compose files. API only; no listener credentials.
+services:
+  api:
+    environment:
+      UTIDE_RESEARCH_SEARCH_LIMIT: ${UTIDE_RESEARCH_SEARCH_LIMIT:-6}
+      UTIDE_RESEARCH_PAGE_LIMIT: ${UTIDE_RESEARCH_PAGE_LIMIT:-12}
+      UTIDE_RESEARCH_RENDER_LIMIT: ${UTIDE_RESEARCH_RENDER_LIMIT:-4}

@@ -1,109 +1,83 @@
-# Utide 产品介绍
+# Utide 多肽产品目录
 
-> 本文依据公司产品宣传表整理。产品规格、文件支持及监管相关信息，以具体项目要求和最终技术确认为准。
+> 依据最新中英文产品表整理，更新日期：2026-10-31。
 
-## 公司与业务概览
+## 公司信息
 
-**公司英文名称：** Guizhou Utide Biotechnology Co., Ltd.  
-**品牌：** Utide  
-**官网：** www.utidebio.com
+- 公司名称：贵州铭肽生物科技有限公司
+- 英文名称：Guizhou Utide Biotechnology Co., Ltd.
+- 品牌：Utide
+- 官网：www.utidebio.com
 
-Utide 专注于高级多肽中间体与定制多肽制造，提供工艺开发、可规模化生产及面向监管要求的技术支持。产品表涵盖新兴市场 API、生活方式类多肽及新一代研究多肽三大类别，共 10 种化合物、12 个产品编号。
+## 业务范围
 
-## 一、产品目录
+高级中间体｜多肽定制合成｜工艺开发｜规模化生产
 
-以下分类沿用原产品表。纯度、盐型及 CAS 号均按原表记录；盐型同时保留英文，方便技术沟通。
+Advanced Intermediates | Custom Peptide Manufacturing | Process Development | Scale-up
 
-### 1. 新兴市场 API（Emerging Market APIs）
+## 产品定位
 
-| 产品名称 | Utide 编号 | CAS 号 | 纯度 | 盐型（原表） | DMF 支持 |
+- 仅供科研使用（Research Use Only，RUO）。
+- 非 GMP 生产（Non-GMP production）。
+- 技术规格书可按需索取。
+
+## 产品目录
+
+### 1. 代谢类多肽 / Metabolic Peptides
+
+| 产品名称（中文） | 产品名称（英文） | CAS 号 | 盐型／形式 | 级别 | 纯度 |
 | --- | --- | --- | --- | --- | --- |
-| Retatrutide | U3901 | 2381089-83-2 | ≥99.0% | Sodium Ion（钠离子形式） | 可提供 |
-| Tirzepatide | U3902 | 2023788-19-2 | ≥99.0% | Sodium Ion（钠离子形式） | 可提供 |
+| 瑞他鲁肽 | Retatrutide | 2381089-83-2 | 钠盐 / Sodium form | 科研级 / RUO | ≥98% |
+| 替尔泊肽 | Tirzepatide | 2023788-19-2 | 钠盐 / Sodium form | 科研级 / RUO | ≥98% |
 
-本类别列有 Retatrutide 和 Tirzepatide 两款产品，标示纯度均为 ≥99.0%，原表注明可提供 DMF 支持。具体支持内容与适用范围需按项目确认。
+### 2. 生物活性多肽 / Bioactive Peptides
 
-### 2. 生活方式类多肽（Lifestyle Peptides）
+| 产品名称 | CAS 号 | 盐型／形式 | 级别 | 纯度 |
+| --- | --- | --- | --- | --- |
+| BPC-157 | 137525-51-0 | 精氨酸盐 / Arginine | 科研级 / RUO | ≥98% |
+| BPC-157 | 216441-37-1 | 醋酸盐 / Acetate | 科研级 / RUO | ≥98% |
+| BPC-157 | 137525-51-0 | 游离碱 / Free base | 科研级 / RUO | ≥98% |
+| MOTS-c | 1627580-64-6 | 醋酸盐 / Acetate | 科研级 / RUO | ≥98% |
+| KPV | 67727-97-3 | 醋酸盐 / Acetate | 科研级 / RUO | ≥99% |
+| 益智肽 / Selank | 129954-34-3 | 醋酸盐 / Acetate | 科研级 / RUO | ≥98% |
+| 脑力肽 / Semax | 80714-61-0 | 醋酸盐 / Acetate | 科研级 / RUO | ≥98% |
 
-| 产品名称 | Utide 编号 | CAS 号 | 纯度 | 盐型（原表） | DMF 支持 |
-| --- | --- | --- | --- | --- | --- |
-| BPC-157 | U1501 | 137525-51-0 | ≥99.0% | Arginine（精氨酸形式） | 未注明 |
-| BPC-157 | U1502 | 137525-51-0 | ≥99.0% | Acetic Acid（乙酸形式） | 未注明 |
-| BPC-157 | U1503 | 1628202-19-6 | ≥99.0% | Free Base（游离碱） | 未注明 |
-| MOTS-c | U1602 | 1627580-64-6 | ≥99.0% | Acetic Acid（乙酸形式） | 未注明 |
-| KPV | U0301 | 67727-97-3 | ≥99.0% | Acetic Acid（乙酸形式） | 未注明 |
-| Selank | U0702 | 129954-34-3 | ≥99.0% | Acetate（乙酸盐） | 未注明 |
-| Semax | U0703 | 80714-61-0 | ≥99.0% | Trifluoroacetate（三氟乙酸盐） | 未注明 |
+### 3. 在研阶段多肽 / Development-stage Peptides
 
-本类别包含 5 种化合物、7 个产品编号，标示纯度均为 ≥99.0%。其中 BPC-157 提供三种形式，可在技术沟通时通过产品编号区分。
+| 产品名称 | CAS 号 | 盐型／形式 | 级别 | 纯度 |
+| --- | --- | --- | --- | --- |
+| Amycretin | 3005889-81-3 | 钠盐 / Sodium form | 科研级 / RUO | ≥95% |
+| 埃洛林肽 / Eloralintide | 2883634-40-8 | 钠盐 / Sodium form | 科研级 / RUO | ≥98% |
+| 卡格列肽 / Cagrilintide | 1415456-99-3 | 钠盐 / Sodium form | 科研级 / RUO | ≥98% |
 
-### 3. 新一代研究多肽（Next-generation Research Peptides）
+## 规格与合规说明
 
-| 产品名称 | Utide 编号 | CAS 号 | 纯度 | 盐型（原表） | DMF 支持 |
-| --- | --- | --- | --- | --- | --- |
-| Amycretin | U6801 | 3005889-81-3 | ≥95.0% | Sodium Ion（钠离子形式） | 未注明 |
-| Eloralintide | U3701 | 2883634-40-8 | ≥99.0% | Sodium Ion（钠离子形式） | 未注明 |
-| Cagrilintide | U3903 | 1415456-99-3 | ≥99.0% | Sodium Ion（钠离子形式） | 未注明 |
+- 如客户有更高指标要求，部分多肽可提供 ≥99% 纯度，随批次附带 COA 质检证书。
+- BPC-157、MOTS-c、KPV 的 NDC 标签资料可按需单独提供。
+- NDC 编码分配并非 FDA 批准，也不代表可合法用于处方复配制剂。
+- 仅用于实验室研究，不可用于人体或动物给药。
+- CAS 号 137525-51-0 代表 BPC-157 母肽；精氨酸盐的具体界定以批次 COA 为准。
 
-本类别列有 3 款研究多肽。Amycretin 的标示纯度为 ≥95.0%，Eloralintide 和 Cagrilintide 为 ≥99.0%。
+### Specifications & Regulatory Information
 
-## 二、技术与制造服务
+- For higher specification requirements, selected peptides are available at ≥99% purity, per batch COA.
+- NDC labeling details for BPC-157, MOTS-c and KPV may be supplied separately upon request.
+- NDC assignment is not FDA approval or evidence of legal eligibility for prescription compounding.
+- For laboratory research only. Not intended for human or veterinary administration.
+- CAS 137525-51-0 identifies BPC-157 parent peptide; arginine form is defined by batch COA.
 
-### 高级多肽中间体与定制多肽制造
+## 联系方式
 
-围绕高级多肽中间体和定制多肽项目，提供工艺开发、生产放大及供应支持，具体交付内容按项目技术要求确认。
+- 邮箱：utide@utidebio.com
+- 电话：+86 0851-2826 8166
+- 官网：www.utidebio.com
+- 中文地址：贵州省遵义市红花岗区深溪镇遵义国家级高新技术产业开发区健康医药产业园6号楼
+- 英文地址：No. 6 Building, Health Pharmaceutical Industrial Park, Zunyi, Guizhou, China
 
-### 从实验室开发到商业供应的工艺衔接
+UTIDE｜高级多肽中间体 & 定制开发
 
-原表展示的工艺路径为：
+UTIDE | Advanced Peptide Intermediates & Custom Development
 
-**实验室开发 → 工艺优化 → 中试 → 公斤级生产 → 商业供应支持**
+## 邮件使用口径（2026-10-31）
 
-### 工艺重现性
-
-关注不同生产规模下结果的一致性，覆盖实验室研究至大规模商业生产的工艺衔接。
-
-### 工艺稳健性
-
-开发稳定、可靠的制造工艺，以应对工艺波动并提高运行效率。
-
-### 放大一致性
-
-在生产放大过程中持续控制产品质量与收率，支持不同规模阶段的稳定交付。
-
-## 三、质量与文件支持
-
-根据原表，部分产品可提供：
-
-- 开发级规格（development-grade specifications）。
-- 加强的质量控制。
-- 面向监管要求的文件支持。
-
-Retatrutide 与 Tirzepatide 的 DMF 支持栏标注为“Available”；其余产品该栏为空，本文记为“未注明”，不据此判断是否能够提供。
-
-具体规格、文件支持和监管相关信息，均须结合项目要求进行最终技术确认。原表未说明 DMF 的申报地区、登记状态或文件编号，也未列出各产品的包装、储存条件、交期和价格。
-
-## 四、产品询盘建议
-
-为便于确认产品和准备技术方案，询盘时可提供以下信息：
-
-- 产品名称及 Utide 编号。
-- 所需数量、纯度与盐型。
-- 项目用途与当前开发阶段。
-- 质量、分析检测及文件支持要求。
-- 目标交付时间。
-
-## 五、联系方式
-
-| 项目 | 信息 |
-| --- | --- |
-| 公司 | Guizhou Utide Biotechnology Co., Ltd. |
-| 官网 | www.utidebio.com |
-| 邮箱 | utide@utidebio.com |
-| 电话 | +86 0851-2826 8166 |
-| 地址（原文） | No. 6 Building, Health Pharmaceutical Industrial Park, Zunyi National High-tech Industrial Development Zone, Zunyi, Guizhou, China |
-| 地址（中文译文） | 中国贵州省遵义市遵义国家高新技术产业开发区健康医药产业园 6 号楼 |
-
----
-
-**资料说明：** 本文为产品宣传表的中文整理版。产品分类、英文名称、编号、CAS 号、纯度及盐型按原图转录，未独立核验；未添加治疗功效、临床适应证或获批上市状态等原表未提供的信息。
+来源为用户本次更新资料，替换旧Demo口径。仅在任务涉及相关公司或产品事实时加载。产品目录的RUO、Non-GMP及批次指标优先，不把公司研发能力当成每个产品的现货、GMP或临床用途承诺。具体价格、MOQ、库存、交期和文件当前状态另行确认。DMF/NDC信息不等于产品批准。发件人和签名取本人授权配置，不因资料里的公司联系邮箱而切换发件身份。

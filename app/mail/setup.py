@@ -105,12 +105,25 @@ def saved_account(actor):
     return json.loads(cipher.decrypt(path.read_bytes()))
 
 
+SIGNATURE_PLACEHOLDER = '{{SIGNATURE}}'
+SIGNATURE_MAX_LENGTH = 4000
+
+
+def _write_account(actor, payload):
+    cipher = Fernet(key_file('encryption.key', Fernet.generate_key))
+    temp = PRIVATE / (actor + '.' + secrets.token_hex(8) + '.tmp')
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'wb') as f:
+        f.write(cipher.encrypt(json.dumps(payload).encode()))
+    temp.replace(PRIVATE / (actor + '.enc'))
+
+
 def save_account(token, password, signature, history_days=None):
     actor = token_actor(token, consume=True)
-    return save_credentials(actor, password)
+    return save_credentials(actor, password, signature)
 
 
-def save_credentials(actor, password):
+def save_credentials(actor, password, signature=None):
     """Trusted terminal binding; reuse encrypted storage without web invitations."""
     from app.mail.accounts import account_configs
     authorized(actor)
@@ -126,17 +139,58 @@ def save_credentials(actor, password):
     finally:
         try: mailbox.logout()
         except Exception: pass
+    existing = saved_account(actor) or {}
+    final_signature = existing.get('signature') if signature is None else signature
     payload = {'address': address, 'password': password,
                'verified_at': int(time.time())}
-    cipher = Fernet(key_file('encryption.key', Fernet.generate_key))
-    temp = PRIVATE / (actor + '.' + secrets.token_hex(8) + '.tmp')
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, 'wb') as f:
-        f.write(cipher.encrypt(json.dumps(payload).encode()))
-    temp.replace(PRIVATE / (actor + '.enc'))
+    if final_signature:
+        payload['signature'] = str(final_signature).strip()
+    _write_account(actor, payload)
     return {'sync_status':'not_requested','message':'邮箱凭据验证通过，已保存，未导入历史邮件。实时服务启用连接后记录新增收发邮件；草稿不代表已发送。'}
 
 
 def signature_pair(actor):
-    # Legacy credentials remain readable, but signatures are no longer managed.
-    return None
+    """Bound mailbox signature as (plain, html); HTML is not managed."""
+    try:
+        saved = saved_account(actor)
+    except ValueError:
+        return None
+    text = (saved or {}).get('signature') or ''
+    return (text, None) if text else None
+
+
+def set_signature(actor, signature):
+    authorized(actor)
+    if not isinstance(signature, str) or not signature.strip():
+        raise ValueError('签名不能为空；如需取消请直接说明取消签名。')
+    if len(signature) > SIGNATURE_MAX_LENGTH:
+        raise ValueError(f'签名超过{SIGNATURE_MAX_LENGTH}字。')
+    saved = saved_account(actor)
+    if not saved:
+        raise ValueError('尚未绑定邮箱，无法设置签名。')
+    saved['signature'] = signature.strip()
+    _write_account(actor, saved)
+    return saved['address']
+
+
+def clear_signature(actor):
+    authorized(actor)
+    saved = saved_account(actor)
+    if not saved:
+        return None
+    saved.pop('signature', None)
+    _write_account(actor, saved)
+    return saved['address']
+
+
+def resolve_signature(actor, body):
+    """Replace the signature placeholder with the bound signature; no placeholder means no signature."""
+    if not isinstance(body, str) or SIGNATURE_PLACEHOLDER not in body:
+        return body
+    try:
+        saved = saved_account(actor)
+    except ValueError:
+        saved = None
+    text = ((saved or {}).get('signature') or '').rstrip()
+    cleaned = body.replace(SIGNATURE_PLACEHOLDER, '').rstrip()
+    return (cleaned + '\n\n' + text) if text else cleaned

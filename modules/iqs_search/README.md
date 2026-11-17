@@ -1,5 +1,7 @@
 # IQS 搜索入口候选（v2：证据片段 + 可信任务预算）
 
+2026-10-31：以下直接脚本/手动入口的2/4规则保留兼容。当前公司调查统一由OpenClaw的research_action company_start/status/step推进，后端不调用模型；单家、多家、本人XLSX共用后台队列。quality_search/quality_fetch默认6次搜索/12页/4次渲染，最大服务端配置12/24/8，同一scope账本历史用量不清零。正文供OpenClaw分页核对，不把原始review_packet交给写信。详见[当前设计](../../docs/company-decision-maker-research-20261030.md)，不要用本页的旧规则覆盖新版Skill。
+
 替换旧 search.mjs 时必须同时安装 budget.mjs、evidence.mjs、task-scope.mjs、fetch.mjs，并更新调用规则。
 
 ## 调用方式

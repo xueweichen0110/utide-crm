@@ -1,0 +1,13 @@
+{
+  "company_name": "Example Peptide Labs LLC",
+  "country_region": "United States",
+  "website": "https://example-peptide-labs.com",
+  "business_description": "Small US LLC laboratory supplying research-use peptides to academic groups; site lists BPC-157 and Semax in its catalogue.",
+  "signal": {
+    "type": "product_catalogue",
+    "source": "exhibitor_directory",
+    "evidence": "Exhibitor listing shows research peptide catalogue including BPC-157 and Semax.",
+    "source_url": "https://example.org/exhibitor/1234"
+  },
+  "crm_relationship": "Unknown"
+}

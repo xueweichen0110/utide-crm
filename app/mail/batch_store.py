@@ -26,6 +26,19 @@ class BatchStore:
             finally:
                 if acquired: conn.execute('SELECT pg_advisory_unlock(hashtextextended(%s,0))',(key,))
 
+    def find_by_file(self, actor, mailbox, file_hash, sheet=None):
+        with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+            query='''SELECT id FROM mail_batches WHERE actor_userid=%s AND mailbox=%s
+                AND file_hash=%s'''
+            args=[actor,mailbox,file_hash]
+            if sheet is not None:
+                query+=' AND sheet=%s'
+                args.append(sheet)
+            query+=' ORDER BY created_at DESC LIMIT 1'
+            cur.execute(query,args)
+            row=cur.fetchone()
+            return str(row['id']) if row else None
+
     def create(self, actor, mailbox, filename, preview):
         with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
             batch_id=str(uuid.uuid4())
@@ -45,7 +58,8 @@ class BatchStore:
     def get(self, actor, mailbox, batch_id):
         try: uuid.UUID(str(batch_id))
         except (ValueError,TypeError,AttributeError):
-            raise HTTPException(400,'批次编号无效') from None
+            value=str(batch_id)[:36]
+            raise HTTPException(400,f'批次编号必须是系统返回的 UUID；当前传入的“{value}”不是批次编号（文件名或测试标签不算）。请先用 import_file 把本人已上传的 XLSX 名单转成批次，再使用返回的 batch_id，或先查询批次状态。') from None
         with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute('SELECT * FROM mail_batches WHERE id=%s AND actor_userid=%s AND mailbox=%s',(batch_id,actor,mailbox))
             batch=cur.fetchone()
@@ -60,9 +74,9 @@ class BatchStore:
             if not cur.fetchone(): raise ValueError('批次正在处理或不存在。')
             cur.execute('''UPDATE mail_batch_items i SET subject=%s,body=%s,state=%s,action_id=NULL,version=version+1,updated_at=NOW()
                 FROM mail_batches b WHERE i.batch_id=b.id AND b.id=%s AND b.actor_userid=%s AND b.mailbox=%s
-                AND i.id=%s AND i.version=%s AND i.state IN ('suggested','excluded','failed') RETURNING i.id''',
+                AND i.id=%s AND i.version=%s AND i.state IN ('ready','suggested','excluded','failed') RETURNING i.id''',
                 (subject,body,'excluded' if exclude else 'suggested',batch_id,actor,mailbox,item_id,version))
-            if not cur.fetchone(): raise ValueError('行已变更或不可编辑，请重新查看。')
+            if not cur.fetchone(): raise ValueError('该行尚未生成建议稿，或已被其他操作更新；请重新查看批次后再提交。')
             cur.execute("UPDATE mail_batches SET state='ready',confirmation=NULL,snapshot=NULL,expires_at=NULL,updated_at=NOW() WHERE id=%s",(batch_id,))
 
     def set_batch(self, actor, mailbox, batch_id, state, snapshot=None, confirmation=None, binding_hash=None):

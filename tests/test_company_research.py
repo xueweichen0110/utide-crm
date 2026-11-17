@@ -59,3 +59,61 @@ class DirectCompanyResearchTests(unittest.TestCase):
             self.assertEqual(run.call_count,2)
         self.assertEqual(self.store.job['state'],'partial')
         self.assertEqual([r['state'] for r in self.store.job['items']],['completed','completed','failed'])
+
+    def test_worker_waits_for_openclaw_review_instead_of_claiming_completed(self):
+        self.store.start('sales-a',[{'company_name':'Olympia','website':''}])
+        with patch('app.company_research.run_company_research',return_value={'success':True,'awaiting_review':True,
+                'evidence':{'review_packet':{'round':1,'documents':[]}}}):
+            run_job('sales-a',JOB,self.store,principal_loader=lambda actor:SimpleNamespace(userid=actor))
+        self.assertEqual(self.store.job['state'],'running')
+        self.assertEqual(self.store.job['items'][0]['state'],'awaiting_review')
+
+    def test_company_step_uses_owned_targets_and_schedules_the_same_worker(self):
+        self.store.start('sales-a',[{'company_name':'Olympia','website':''}])
+        self.store.job['items'][0]['state']='awaiting_review'
+        with patch('app.company_research.review_company_research',return_value={'success':True,'queued':True,'evidence':{}}) as review:
+            scheduled=[]
+            result=handle_company_research(self.p,{'action':'company_step','job_id':JOB,
+                'steps':[{'item_id':1,'round':1,'assessment':{}}]},store=self.store,schedule=lambda *args:scheduled.append(args))
+            self.assertEqual(review.call_args.args[2]['input']['company_name'],'Olympia')
+            self.assertEqual(self.store.job['items'][0]['state'],'queued')
+            self.assertEqual(len(scheduled),1)
+
+    def test_owned_batch_uses_same_company_start_and_retains_research_purpose(self):
+        from unittest.mock import MagicMock
+        service=MagicMock();service.authorize.return_value='own@example.test'
+        service.store.get.return_value={'items':[{'id':7,'input':{'company_name':'Olympia',
+            'business_purpose':'销售多肽原料','target_roles':['采购']}}]}
+        handle_company_research(self.p,{'action':'company_start','batch_id':JOB},store=self.store,
+            batch_service=service,schedule=lambda *args:None)
+        self.assertEqual(self.store.job['items'][0]['business_purpose'],'销售多肽原料')
+        self.assertEqual(self.store.job['items'][0]['origin_batch_id'],JOB)
+        service.store.get.assert_called_once_with('sales-a','own@example.test',JOB)
+
+    def test_followup_arriving_before_old_worker_cleanup_is_rescheduled(self):
+        from app.company_research import schedule_job
+        queue=[];runs=[]
+        def work(*args):
+            runs.append(1)
+            if len(runs)==1:schedule_job('sales-a','race-test',self.store)
+        with patch('app.company_research.JOB_POOL.submit',side_effect=lambda fn:queue.append(fn)),patch('app.company_research.run_job',side_effect=work):
+            schedule_job('sales-a','race-test',self.store)
+            queue[0]()
+            self.assertEqual(len(queue),2)
+            queue[1]()
+            self.assertEqual(len(runs),2)
+
+    def test_one_stale_review_does_not_lose_valid_sibling_followups(self):
+        self.store.start('sales-a',[{'company_name':name,'website':''} for name in ('A','B')])
+        for row in self.store.job['items']:row['state']='awaiting_review'
+        def review(actor,job,item,*args):
+            if item['id']==2:raise ValueError('stale')
+            return {'success':True,'queued':True,'evidence':{}}
+        with patch('app.company_research.review_company_research',side_effect=review):
+            scheduled=[]
+            result=handle_company_research(self.p,{'action':'company_step','job_id':JOB,'steps':[
+                {'item_id':1,'round':1,'assessment':{}},{'item_id':2,'round':1,'assessment':{}}]},
+                store=self.store,schedule=lambda *args:scheduled.append(args))
+            self.assertEqual(result['errors'][0]['item_id'],2)
+            self.assertEqual(self.store.job['items'][0]['state'],'queued')
+            self.assertEqual(len(scheduled),1)

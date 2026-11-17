@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import json
 import time
+import logging
+import os
 from difflib import SequenceMatcher
 from app.access_control import bridge_key
 
@@ -52,6 +54,19 @@ def merge_fields(base,current,proposed):
 def _b64(raw):return base64.urlsafe_b64encode(raw).decode().rstrip('=')
 
 
+def _diagnostic(event, token=None, **fields):
+    """Opt-in administrator telemetry; must not change execution outcomes."""
+    if os.environ.get('UTIDE_DRAFT_DIAGNOSTICS') != '1':return
+    try:
+        if isinstance(token,str):
+            fields.update(token_length=len(token), token_tag=hmac.new(
+                bridge_key(), b'utide-edit-diag-v1\n'+token.encode(), hashlib.sha256).hexdigest()[:24])
+        logging.getLogger('utide.mail.edit_diag').warning('draft_edit_diagnostic %s',
+            json.dumps(dict(event=event, **fields), separators=(',',':')))
+    except Exception:
+        pass  # Diagnostic failures must never change validation or write behavior.
+
+
 def issue_revision(actor,draft,uid,digest,grant=None,conflict=False,now=None,uidvalidity=None):
     grant=grant or {};now=time.time() if now is None else now
     claims={'actor':actor,'draft':str(draft),'uid':uid,'hash':digest,'exp':int(now)+600,
@@ -59,20 +74,35 @@ def issue_revision(actor,draft,uid,digest,grant=None,conflict=False,now=None,uid
     if uidvalidity is not None:claims['uidvalidity']=uidvalidity
     payload=_b64(json.dumps(claims,separators=(',',':')).encode())
     signature=_b64(hmac.new(bridge_key(),('utide-draft-revision-v1\n'+payload).encode(),hashlib.sha256).digest())
-    return 'dr1.'+payload+'.'+signature
+    token='dr1.'+payload+'.'+signature
+    _diagnostic('revision_issued',token)
+    return token
 
 
 def verify_revision(token,actor,draft,grant=None,now=None):
     grant=grant or {};now=time.time() if now is None else now
+    reason='token_type_or_size'
     try:
         if not isinstance(token,str) or len(token)>4096:raise ValueError()
+        reason='token_structure'
         version,payload,signature=token.split('.')
+        reason='signature_or_version'
         wanted=_b64(hmac.new(bridge_key(),('utide-draft-revision-v1\n'+payload).encode(),hashlib.sha256).digest())
         if version!='dr1' or not hmac.compare_digest(signature,wanted):raise ValueError()
+        reason='claims_encoding'
         claims=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4)))
-        if claims['actor']!=actor or claims['draft']!=str(draft) or not now<claims['exp']<=now+600:raise ValueError()
+        reason='actor_binding'
+        if claims['actor']!=actor:raise ValueError()
+        reason='draft_binding'
+        if claims['draft']!=str(draft):raise ValueError()
+        reason='expiry_window'
+        if not now<claims['exp']<=now+600:raise ValueError()
+        reason='session_binding'
         if claims['session'] and claims['session']!=grant.get('session'):raise ValueError()
+        reason='blocked_authorization'
         if claims.get('blocked_jti') and claims['blocked_jti']==grant.get('jti'):raise ValueError()
+        _diagnostic('revision_verified',token)
         return claims
     except (ValueError,TypeError,KeyError,UnicodeError):
+        _diagnostic('revision_rejected',token,reason=reason)
         raise ValueError('草稿版本已变化或凭证无效，请重新读取本人草稿。') from None

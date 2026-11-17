@@ -1,0 +1,136 @@
+{
+  "version": "icp-20261117-r3-professional-bulk-a",
+  "rules": [
+    {
+      "id": "identity_or_conflict",
+      "when": "identity_or_conflict",
+      "grade": "B",
+      "subgrade": "B2",
+      "action": "补检索并核实主体或矛盾"
+    },
+    {
+      "id": "hard_negative",
+      "when": "hard_negative",
+      "grade": "C",
+      "subgrade": "C",
+      "action": "保留线索并抽检硬反证，不自动发信"
+    },
+    {
+      "id": "hard_unknown",
+      "when": "hard_unknown",
+      "grade": "B",
+      "subgrade": "B2",
+      "action": "先补检索"
+    },
+    {
+      "id": "adverse_procurement",
+      "when": "adverse_procurement",
+      "grade": "B",
+      "subgrade": "B3",
+      "action": "人工核实采购路径后程序重算"
+    },
+    {
+      "id": "demand_strong",
+      "when": "demand_strong",
+      "grade": "S",
+      "subgrade": "S",
+      "action": "优先验证需求及技术要求"
+    },
+    {
+      "id": "channel_structural",
+      "when": "channel_structural",
+      "grade": "S",
+      "subgrade": "S",
+      "action": "渠道价值优先开发，补充采购联系人并验证当前需求；质量风险独立核实"
+    },
+    {
+      "id": "professional_bulk_supply",
+      "when": "professional_bulk_supply",
+      "grade": "A",
+      "subgrade": "A",
+      "action": "专业多肽原料批供合作候选：优先核实外采/第二供应商/粗肽中间体路径，不视为当前采购需求"
+    },
+    {
+      "id": "positive_prior_or_weak_need",
+      "when": "positive_prior_or_weak_need",
+      "grade": "A",
+      "subgrade": "A",
+      "action": "优先补充对应联系人并验证需求"
+    },
+    {
+      "id": "default",
+      "when": "always",
+      "grade": "B",
+      "subgrade": "B1",
+      "action": "优先低成本需求验证，实际发信另走授权"
+    }
+  ],
+  "priors": {
+    "distributor": {
+      "id": "P01",
+      "conclusion": "推断符合",
+      "strength": "强",
+      "meaning": "原料渠道可作为上游供给入口，非确认独立进口权"
+    },
+    "broker": {
+      "id": "P02",
+      "conclusion": "推断符合",
+      "strength": "强",
+      "meaning": "明确受托采购职能支持供应商引入路径，非确认采购承诺"
+    },
+    "pharma": {
+      "id": "P03",
+      "conclusion": "推断符合",
+      "strength": "强",
+      "meaning": "具体相关制剂项目支持原料使用路径，非已确认外采"
+    },
+    "503b": {
+      "id": "P04",
+      "conclusion": "推断符合",
+      "strength": "强",
+      "meaning": "相关配制业务支持原料使用路径，非独立进口事实"
+    },
+    "503a": {
+      "id": "P05",
+      "conclusion": "推断符合",
+      "strength": "弱",
+      "meaning": "可能经本地分装商采购，直接路径待确认"
+    },
+    "cdmo": {
+      "id": "P06",
+      "conclusion": "推断符合",
+      "strength": "弱",
+      "meaning": "技术合作可能，需核实原料或工艺层级"
+    },
+    "manufacturer": {
+      "id": "P07",
+      "conclusion": "推断符合",
+      "strength": "弱",
+      "meaning": "自产不排除，外采或合作路径待验证"
+    },
+    "hospital_research": {
+      "id": "P08",
+      "conclusion": "推断符合",
+      "strength": "弱",
+      "meaning": "科研采购可能，最低默认队列"
+    },
+    "unknown": {
+      "id": "P00",
+      "conclusion": "无法推断",
+      "strength": "弱",
+      "meaning": "无适用角色依据"
+    }
+  },
+  "professional_bulk_a": {
+    "required_fields": [
+      "peptide_raw_material",
+      "bulk_professional_supply",
+      "downstream_coverage"
+    ],
+    "allowed_basis": [
+      "bulk_api_supply",
+      "bulk_peptide_raw_material_supply"
+    ],
+    "meaning": "已开展面向专业机构的多肽原料批量供应；不证明外采或进口；零售/成品/计划不满足"
+  }
+}

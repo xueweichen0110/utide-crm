@@ -4,9 +4,31 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {classifySaveIntent, isNewTaskBoundary} from '../runtime/save-intent.mjs';
+
+test('explicit attachment edits authorize saving while upload and reading do not',()=>{
+ for(const text of ['把它作为附件加到刚才那封草稿','将这个PDF附到这封邮件','给刚才那封草稿添加附件','已经放置进去了 帮我把附件添加到剩下的所有草稿中'])
+   assert.equal(classifySaveIntent(text),'save',text);
+ for(const text of ['总结这份附件','读取这个PDF','我上传了一个附件','不要给草稿添加附件','怎么给草稿添加附件？'])
+   assert.equal(classifySaveIntent(text),null,text);
+ assert.equal(classifySaveIntent('把它作为附件加到刚才那封草稿，先不要保存'),'no_save');
+});
 import {issueSaveGrant, verifySaveGrant, writeGrant, consumeGrant, grantDirFromEnv} from '../runtime/save-grant.mjs';
 import {noteUserMessage, currentTaskId, attachmentIntake} from '../runtime/entry.mjs';
 import {writingHandoff, assertNoRawResearch} from '../runtime/research-budget.mjs';
+import {rememberBatch} from '../../../utide-crm-tools/turn-guard.mjs';
+
+test('attachment scope number reply retains the original save authority',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'attachment-choice-'));
+ try{
+  const args={dir,actor:'a',sessionKey:'attachment-scope',key:'test-key'};
+  const first=noteUserMessage({...args,text:'已经放置进去了 帮我把附件添加到剩下的所有草稿中'});
+  assert.equal(first.intent,'save');
+  const next=noteUserMessage({...args,text:'只加到本人测试邮箱的五封内部草稿',
+    continuation:{task:first.task,intent:first.intent,mailActive:first.mailActive,automatic:false}});
+  assert.equal(next.intent,'save');
+  assert.equal(verifySaveGrant(next.token,{key:args.key,actor:args.actor}).grant.intent,'save');
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
 
 test('explicit company investigation marks a controlled research turn without saving authority',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'utide-company-turn-'));
@@ -97,6 +119,43 @@ test('a new attachment starts a new task and does not reuse the previous batch',
   const next=attachmentIntake({accountId:'acct',actor:'u1',sessionKey:'sess-new',
     mailBatch:{batch_id:'batch-2',message:'名单已接收'}});
   assert.match(next.reply,/替换/);
+});
+
+test('a text-only save keeps the batch boundary recorded by the batch tool',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'utide-batch-restore-'));
+  const batch='11111111-1111-4111-8111-111111111111';
+  try{
+    const session='sess-restore',key='restore-key';
+    // The batch came back from import_file, so the inbound turn itself never carried a batch id.
+    const first=noteUserMessage({dir,actor:'u1',sessionKey:session,key,text:'根据这份名单准备开发信'});
+    assert.ok(!/:11111111-1111-4111-8111-111111111111$/.test(first.task));
+    rememberBatch(dir,'u1',session,key,batch);
+    const save=noteUserMessage({dir,actor:'u1',sessionKey:session,key,text:'保存草稿'});
+    assert.equal(save.intent,'save');
+    assert.match(save.task,new RegExp(':'+batch+'$'));
+    assert.equal(verifySaveGrant(save.token,{key,actor:'u1'}).grant.task,save.task);
+    // The next turn must keep the boundary; it cannot be spent by the first save attempt.
+    const again=noteUserMessage({dir,actor:'u1',sessionKey:session,key,text:'保存这批草稿'});
+    assert.match(again.task,new RegExp(':'+batch+'$'));
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('a new attachment or an explicit new task clears the restored batch',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'utide-batch-restore-reset-'));
+  const oldBatch='11111111-1111-4111-8111-111111111111',newBatch='22222222-2222-4222-8222-222222222222';
+  try{
+    const key='reset-key';
+    for(const session of ['sess-reset-attachment','sess-reset-task']){
+      noteUserMessage({dir,actor:'u1',sessionKey:session,key,text:'根据这份名单准备开发信'});
+      rememberBatch(dir,'u1',session,key,oldBatch);
+    }
+    const attachment=noteUserMessage({dir,actor:'u1',sessionKey:'sess-reset-attachment',key,
+      batchId:newBatch,text:'按这份名单准备邮件'});
+    assert.match(attachment.task,new RegExp(':'+newBatch+'$'));
+    const boundary=noteUserMessage({dir,actor:'u1',sessionKey:'sess-reset-task',key,
+      text:'新任务：帮我写一封会议总结'});
+    assert.ok(!/:11111111-1111-4111-8111-111111111111$/.test(boundary.task));
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
 
 test('writing handoff keeps facts and sources but never raw research text',()=>{

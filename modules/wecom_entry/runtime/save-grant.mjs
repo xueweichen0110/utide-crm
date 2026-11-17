@@ -20,12 +20,12 @@ function checkText(value, max = 256) {
   return typeof value === 'string' && value.trim() && value.length <= max;
 }
 
-export function issueSaveGrant({ key, actor, session, task, intent, now = Date.now(), ttlMs = MAX_TTL_MS, jti } = {}) {
+export function issueSaveGrant({ key, actor, session, task, intent, now = Date.now(), ttlMs = MAX_TTL_MS, jti, scope } = {}) {
   if (!checkText(key, 4096)) throw new Error('invalid_grant_key');
   if (!checkText(actor, 128) || !checkText(session, 512) || !checkText(task, 512)) throw new Error('invalid_grant_scope');
-  if (intent !== 'save' && intent !== 'no_save') throw new Error('invalid_grant_intent');
+  if (!['save','no_save','send','batch_send','cleanup'].includes(intent)) throw new Error('invalid_grant_intent');
   const ttl = Math.min(Number(ttlMs) > 0 ? Number(ttlMs) : MAX_TTL_MS, MAX_TTL_MS);
-  const payload = b64u({ v: 1, actor, session, task, intent, jti: jti || createHash('sha256').update(`${actor}|${session}|${task}|${now}|${Math.random()}`).digest('hex').slice(0, 32), iat: now, exp: now + ttl });
+  const payload = b64u({ v: 1, actor, session, task, intent, ...(scope?{scope}:{}), jti: jti || createHash('sha256').update(`${actor}|${session}|${task}|${now}|${Math.random()}`).digest('hex').slice(0, 32), iat: now, exp: now + ttl });
   return `v1.${payload}.${sign(key, payload)}`;
 }
 
@@ -39,7 +39,7 @@ export function verifySaveGrant(token, { key, actor, now = Date.now() } = {}) {
   let claims;
   try { claims = unb64u(payload); } catch { return { ok: false, error: 'invalid_grant_payload' }; }
   if (!claims || claims.v !== 1 || !Number.isFinite(claims.exp) || claims.exp <= now) return { ok: false, error: 'grant_expired' };
-  if (claims.intent !== 'save' && claims.intent !== 'no_save') return { ok: false, error: 'invalid_grant_intent' };
+  if (!['save','no_save','send','batch_send','batch_review','cleanup'].includes(claims.intent)) return { ok: false, error: 'invalid_grant_intent' };
   if (actor && claims.actor !== actor) return { ok: false, error: 'grant_actor_mismatch' };
   if (!checkText(claims.actor, 128) || !checkText(claims.session, 512) || !checkText(claims.task, 512) || !checkText(claims.jti, 64)) {
     return { ok: false, error: 'invalid_grant_scope' };

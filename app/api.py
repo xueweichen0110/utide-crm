@@ -1,8 +1,7 @@
-from datetime import date
 import os
-from typing import Optional
+from typing import Optional, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from app.mail import setup as mail_setup
 from fastapi.responses import HTMLResponse, JSONResponse
 from app import access_control as acl
@@ -10,6 +9,8 @@ from pydantic import BaseModel
 
 from app.agent.service import LocalAgentService
 from app.db import get_connection
+from app.crm.models import (CustomerInput, ActorInput, ContactInput, ActivityInput, OpportunityInput, SalesIntake)
+from app.crm.intake import execute_intake
 
 
 app = FastAPI(
@@ -18,6 +19,44 @@ app = FastAPI(
 )
 
 local_agent = LocalAgentService()
+
+
+def _action_error(error, scope):
+    """Report the real rejection stage without guessing email/config problems."""
+    import logging
+    import uuid
+    from pydantic import ValidationError
+    request_id = uuid.uuid4().hex[:12]
+    logger = logging.getLogger('utide.mail.action')
+    fields = []
+    if isinstance(error, ValidationError):
+        for item in error.errors():
+            name = '.'.join(str(part) for part in item.get('loc', ()) if part != 'body')
+            if name: fields.append(name)
+        fields = sorted(set(fields))
+        logger.warning('%s rejected: invalid_fields=%s request_id=%s', scope, ','.join(fields), request_id)
+        label = '、'.join(fields) or '未命名字段'
+        return {'type': 'error', 'state': 'invalid_request', 'error_code': 'invalid_fields',
+                'request_id': request_id, 'fields': fields,
+                'message': f'{scope}请求包含未定义或格式不符的字段（{label}），未写入。请只提交已定义字段并核对类型与长度后重试；错误编号 {request_id}。'}
+    detail = str(error).strip()
+    logger.warning('%s rejected: %s request_id=%s', scope, type(error).__name__, request_id)
+    if detail:
+        return {'type': 'error', 'state': 'invalid_request', 'error_code': 'request_rejected',
+                'request_id': request_id, 'message': f'{detail}（错误编号 {request_id}）'}
+    return {'type': 'error', 'state': 'invalid_request', 'error_code': 'request_rejected',
+            'request_id': request_id,
+            'message': f'{scope}请求已被拒绝，未写入；具体原因未能自动归类。请提供错误编号 {request_id} 由管理员核对，不要据此判断邮箱同步或配置故障。'}
+
+@app.on_event('startup')
+def recover_approved_smtp_queue():
+    if os.getenv('UTIDE_MAIL_SEND_ENABLED')!='1':return
+    from app.mail.sending_batch import BatchSendingService
+    try:BatchSendingService().recover_queued()
+    except Exception:
+        import logging
+        logging.getLogger('utide.mail.sending').warning('Approved SMTP queue recovery deferred; check migration/database. No unapproved messages started.')
+
 @app.middleware("http")
 async def enforce_identity(request: Request, call_next):
     if not request.url.path.startswith('/api/'):
@@ -29,7 +68,7 @@ async def enforce_identity(request: Request, call_next):
         if request.method in ('POST','PUT','PATCH'):
             import json
             try:
-                if request.url.path in ('/api/agent/mail-batches/upload','/api/agent/exhibitors/upload'):
+                if request.url.path in ('/api/agent/mail-batches/upload','/api/agent/exhibitors/upload','/api/agent/files/upload'):
                     chunks=[]
                     size=0
                     async for chunk in request.stream():
@@ -63,9 +102,12 @@ class AgentChatInput(BaseModel):
     actor_userid: Optional[str] = None
     chat_type: Optional[str] = None
     mail_action: Optional[dict] = None
+    mail_send_action: Optional[dict] = None
+    mail_cleanup_action: Optional[dict] = None
     lead_action: Optional[dict] = None
     mail_batch_action: Optional[dict] = None
     research_action: Optional[dict] = None
+    prospect_action: Optional[dict] = None
 
 
 @app.get("/agent", response_class=HTMLResponse)
@@ -77,9 +119,16 @@ def save_grant(request):
     """Channel-issued, bridge-signed intent. Missing or invalid means: keep the review flow."""
     try:
         from app.mail.auto_save import verify_save_grant
-        return verify_save_grant(request.headers, getattr(request.state, 'audit_actor', None))
+        return mapped_mail_grant(request,verify_save_grant(request.headers, getattr(request.state, 'audit_actor', None)))
     except Exception:
         return None
+
+def mapped_mail_grant(request,claims):
+    """Only authenticate() establishes this transport-to-business relationship."""
+    if not claims:return None
+    transport=getattr(request.state,'audit_actor',None)
+    if not transport or claims.get('actor')!=transport:return None
+    return {**claims,'transport_actor':transport,'actor':request.state.principal.userid}
 
 
 @app.post("/api/agent/chat")
@@ -87,13 +136,22 @@ def local_agent_chat(data: AgentChatInput, request: Request):
     data.actor_userid = request.state.principal.userid
     grant = save_grant(request)
     data.chat_type = 'single' 
-    actions=sum(v is not None for v in (data.mail_action,data.lead_action,data.mail_batch_action,data.research_action))
+    actions=sum(v is not None for v in (data.mail_action,data.lead_action,data.mail_batch_action,data.research_action,data.prospect_action,data.mail_send_action,data.mail_cleanup_action))
     if actions>1 or (actions and (data.confirmation_token or data.message.strip())):
         return {'type':'error','message':'邮件批次、线索、单封邮件、自由文本及确认必须分开提交。'}
+    if data.mail_cleanup_action is not None:
+        from app.mail.cleanup import CleanupService
+        from app.mail.auto_save import verify_save_grant
+        try:
+            actor=getattr(request.state,'audit_actor',None)
+            confirmation=mapped_mail_grant(request,verify_save_grant({'x-utide-grant':request.headers.get('x-utide-cleanup-grant')},actor,intents=('cleanup',)))
+            context=mapped_mail_grant(request,verify_save_grant({'x-utide-grant':request.headers.get('x-utide-context-grant')},actor))
+            return CleanupService().handle(request.state.principal,data.mail_cleanup_action,confirmation,context)
+        except ValueError:return {'type':'error','state':'cleanup_blocked','message':'清理目标、版本或格式无法核实；未自动重试，请查看清理状态。'}
     if data.research_action is not None:
         from psycopg.errors import UndefinedTable
         try:
-            if data.research_action.get('action') in ('company_start','company_status'):
+            if data.research_action.get('action') in ('company_start','company_status','company_step'):
                 from app.company_research import handle_company_research
                 return handle_company_research(request.state.principal,data.research_action)
             from app.mail.research import handle_research
@@ -104,6 +162,51 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             return JSONResponse({'type':'error','error_code':'research_schema_missing','message':'公司调查数据库尚未完成迁移，请联系管理员；不要改用浏览器重试。'},status_code=503)
         except ValueError:
             return {'type':'error','message':'调查请求无效，请核对公司名称、官网或本人任务。'}
+    if data.prospect_action is not None or (data.confirmation_token or '').startswith(('pp.', 'ri.')):
+        from psycopg.errors import UndefinedTable
+        from app.mail.prospects import handle_prospect_action
+        try:
+            if data.confirmation_token:
+                if data.prospect_action is not None or data.message.strip():
+                    raise ValueError('待触达确认必须单独提交，不能附新资料或自由文本。')
+                payload = {'action': 'confirm', 'confirmation_token': data.confirmation_token}
+            else:
+                if data.message.strip():
+                    raise ValueError('待触达录入、查询与自由文本必须分开提交。')
+                payload = data.prospect_action
+            return handle_prospect_action(request.state.principal, payload)
+        except HTTPException:
+            raise
+        except UndefinedTable:
+            return JSONResponse({'type': 'error', 'error_code': 'prospect_schema_missing',
+                                 'message': '待触达数据库尚未完成迁移（sql/031_mail_prospects.sql）；本次未写入，请联系管理员执行迁移后重试。'}, status_code=503)
+        except ValueError as error:
+            return _action_error(error, '待触达')
+    if data.mail_send_action is not None:
+        if data.confirmation_token:raise HTTPException(400,'发送与旧确认令牌不可混用')
+        from app.mail.sending import SendingService
+        from app.mail.pilot import DraftConflict,draft_conflict_result
+        from app.mail.auto_save import verify_send_grant,verify_batch_send_grant,verify_save_grant
+        from psycopg.errors import UndefinedTable,UniqueViolation
+        try:
+            if str(data.mail_send_action.get('action','')).startswith('batch_'):
+                from app.mail.sending_batch import BatchSendingService
+                context=mapped_mail_grant(request,verify_save_grant({'x-utide-grant':request.headers.get('x-utide-context-grant')},getattr(request.state,'audit_actor',None)))
+                return BatchSendingService().handle(request.state.principal,data.mail_send_action,
+                    mapped_mail_grant(request,verify_batch_send_grant(request.headers,getattr(request.state,'audit_actor',None))),context)
+            return SendingService().handle(request.state.principal,data.mail_send_action,
+                mapped_mail_grant(request,verify_send_grant(request.headers,getattr(request.state,'audit_actor',None))),
+                mapped_mail_grant(request,verify_save_grant({'x-utide-grant':request.headers.get('x-utide-context-grant')},getattr(request.state,'audit_actor',None))))
+        except DraftConflict as error:
+            result=draft_conflict_result(error)
+            result['state']='send_blocked'
+            return result
+        except UniqueViolation:
+            return {'type':'error','state':'send_blocked','message':'本轮发送授权已使用，请查状态；不要重复发送。'}
+        except UndefinedTable:
+            return JSONResponse({'type':'error','error_code':'send_schema_missing','message':'发送记录尚未迁移；未发送。'},status_code=503)
+        except ValueError:
+            return {'type':'error','state':'send_blocked','message':'发送参数无效、预览过期或草稿变化，请重新核对；不要重试发送。'}
     from app.mail.pilot import PilotService, pilot_users
     if data.mail_batch_action is not None or (data.confirmation_token or '').startswith('mb.'):
         from app.mail.batch import BatchService
@@ -115,8 +218,8 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             return service.handle(request.state.principal,data.mail_batch_action,grant=grant)
         except HTTPException:
             raise
-        except ValueError:
-            return {'type':'error','message':'邮件批次请求无效、审核已过期或内容/权限发生变化，请查看批次后重新审核。'}
+        except ValueError as error:
+            return _action_error(error, '邮件批次')
     if data.lead_action is not None or (data.confirmation_token or '').startswith('lc.'):
         from app.leads.service import LeadService
         try:
@@ -138,10 +241,10 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             if data.confirmation_token:
                 if data.mail_action is not None or data.message.strip():
                     raise ValueError('确认与内容修改必须分开提交；修改后需要重新审核。')
-                result = pilot.confirm(request.state.principal, data.confirmation_token)
+                result = pilot.confirm(request.state.principal, data.confirmation_token, identity_verified=True)
             elif grant and grant.get('intent') == 'save' and (data.mail_action or {}).get('action') == 'draft':
                 # Channel-verified request: generate/modify means save to the user's own drafts.
-                result = pilot.save_reviewed(request.state.principal, data.mail_action, grant=grant)
+                result = pilot.save_reviewed(request.state.principal, data.mail_action, grant=grant, identity_verified=True)
             elif grant and grant.get('intent') == 'no_save' and (data.mail_action or {}).get('action') == 'draft':
                 result = pilot.preview_only(request.state.principal, data.mail_action, grant=grant)
             else:
@@ -154,16 +257,14 @@ def local_agent_chat(data: AgentChatInput, request: Request):
             return result
         except HTTPException:
             raise
-        except ValueError:
-            return {'type':'error','message':'邮箱请求无效、内容发生冲突或配置未就绪，请核对草稿/邮箱状态与输入。'}
+        except ValueError as error:
+            return _action_error(error, '邮箱')
     if data.actor_userid in pilot_users() and data.message.strip() in {'我的邮箱','邮箱状态','查看我的邮件','同步我的邮箱'}:
         action = {'我的邮箱':'status','邮箱状态':'status','查看我的邮件':'list','同步我的邮箱':'sync'}[data.message.strip()]
         return PilotService().handle(request.state.principal, {'action': action})
     if data.actor_userid and data.chat_type == 'group' and any(w in data.message for w in ('参展商','名单')):
         return {'type':'forbidden','message':'参展商名单及联系人结果请在机器人私聊中查看。'}
-    if data.message.strip() in {'配置我的邮箱', '设置我的邮件签名', '查看我的邮箱连接状态'}:
-        if data.message.strip() != '查看我的邮箱连接状态':
-            return {'type':'result','message':'邮箱由管理员在服务器终端绑定。签名请在原邮箱自行填写，机器人不管理签名。'}
+    if data.message.strip() in {'配置我的邮箱', '查看我的邮箱连接状态'}:
         # Only trusted local bot transport can issue identity-bound invitations.
         if data.chat_type != 'single':
             return {'type': 'forbidden', 'message': '邮箱配置只能在机器人私聊中操作，请勿在群聊发送授权码。'}
@@ -193,6 +294,27 @@ def local_agent_chat(data: AgentChatInput, request: Request):
 # ============================================================
 # Input Models
 # ============================================================
+
+@app.post('/api/agent/files/upload')
+async def document_file_upload(request: Request):
+    import base64
+    import binascii
+    from app.document_files import FileService
+    try:
+        data=await request.json()
+        if not isinstance(data,dict) or set(data)-{'filename','content','preflight'}:raise ValueError('文件上传字段无效')
+        if data.get('preflight') is True:return {'ok':True}
+        if not isinstance(data.get('filename'),str) or not isinstance(data.get('content'),str):raise ValueError('缺少文件名或内容')
+        return FileService().upload(request.state.principal,data['filename'],base64.b64decode(data['content'],validate=True))
+    except (ValueError,binascii.Error):raise HTTPException(400,'文件无效；支持8MB以内PDF、DOCX和XLSX，请核对实际格式。') from None
+
+
+@app.post('/api/agent/files/action')
+def document_file_action(data:dict,request:Request):
+    from app.document_files import FileService
+    try:return FileService().handle(request.state.principal,data)
+    except ValueError:raise HTTPException(400,'文件读取参数或引用无效，请核对本人file_id与动作。') from None
+
 
 @app.post('/api/agent/mail-batches/upload')
 async def mail_batch_upload(request: Request):
@@ -242,96 +364,6 @@ async def exhibitor_upload(request: Request):
     except Exception:
         raise HTTPException(400, '文件读取失败：请使用8MB以内含公司名称列的xlsx名单') from None
 
-class CustomerInput(BaseModel):
-    customer_name: str
-    customer_type: Optional[str] = None
-    country_region: Optional[str] = None
-    source: Optional[str] = None
-
-class ActorInput(BaseModel):
-    wecom_userid: str
-    display_name: Optional[str] = None
-
-class ContactInput(BaseModel):
-    contact_name: str
-    position: Optional[str] = None
-    department: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-
-
-class ActivityInput(BaseModel):
-    activity_type: Optional[str] = None
-    channel: Optional[str] = None
-
-    raw_text: str
-    ai_summary: Optional[str] = None
-
-    product_name: Optional[str] = None
-    subject: Optional[str] = None
-
-    customer_request: Optional[str] = None
-
-    demand_quantity_g: Optional[float] = None
-    demand_unit: Optional[str] = None
-
-    target_unit_price: Optional[float] = None
-    target_price_currency: Optional[str] = None
-
-    is_quoted: Optional[bool] = None
-    quoted_unit_price: Optional[float] = None
-    quote_currency: Optional[str] = None
-
-    estimated_deal_amount: Optional[float] = None
-    estimated_deal_currency: Optional[str] = None
-
-    main_competitor: Optional[str] = None
-    main_obstacle: Optional[str] = None
-
-    next_action: Optional[str] = None
-    next_followup_date: Optional[date] = None
-
-    lost_reason: Optional[str] = None
-    pause_reason: Optional[str] = None
-
-    duration_minutes: Optional[int] = None
-    is_effective: Optional[bool] = None
-    is_sample_sent: Optional[bool] = None
-
-    notes: Optional[str] = None
-
-    salesperson: Optional[str] = None
-
-
-class OpportunityInput(BaseModel):
-    should_create_or_update: bool = False
-
-    product_name: Optional[str] = None
-    stage: Optional[str] = None
-    expected_quantity_g: Optional[float] = None
-    purchase_frequency: Optional[str] = None
-
-    customer_supply_chain_role: Optional[str] = None
-    purchase_source: Optional[str] = None
-    purchase_specifications: Optional[str] = None
-    unit: Optional[str] = None
-    core_quality_kpi: Optional[str] = None
-
-    decision_maker: Optional[str] = None
-    customer_need: Optional[str] = None
-    core_concern: Optional[str] = None
-    next_action: Optional[str] = None
-    expected_close_cycle: Optional[str] = None
-
-
-class SalesIntake(BaseModel):
-    actor: Optional[ActorInput] = None
-    customer: CustomerInput
-    contact: Optional[ContactInput] = None
-    activity: ActivityInput
-    opportunity: Optional[OpportunityInput] = None
-
-
 # ============================================================
 # Health Check
 # ============================================================
@@ -349,19 +381,18 @@ def health_check():
 @app.get("/api/customers/search")
 def search_customers(
     request: Request,
-    q: str,
-    limit: int = 10,
+    q: str = '',
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    scope: Literal['own', 'accessible'] = 'accessible',
 ):
-    owner = request.state.principal.scope('crm', 'read')
+    principal = request.state.principal
+    owner = principal.scope('crm', 'read')
+    if scope == 'own':
+        if not principal.salesperson_id:
+            raise HTTPException(403, '缺少本人销售身份映射')
+        owner = principal.salesperson_id
     q = q.strip()
-
-    if not q:
-        return {
-            "results": [],
-            "count": 0,
-        }
-
-    limit = max(1, min(limit, 20))
 
     try:
         with get_connection() as conn:
@@ -394,19 +425,21 @@ def search_customers(
                             THEN 0
                             ELSE 1
                         END,
-                        customer_name
-                    LIMIT %s
+                        customer_name, id
+                    LIMIT %s OFFSET %s
                     """,
                     (
                         f"%{q}%",
                         owner, owner,
                         q,
-                        limit,
+                        limit + 1, offset,
                     ),
                 )
 
                 rows = cur.fetchall()
 
+        has_more = len(rows) > limit
+        rows = rows[:limit]
         results = []
 
         for row in rows:
@@ -431,6 +464,16 @@ def search_customers(
         return {
             "results": results,
             "count": len(results),
+            "requested_scope": scope,
+            "actual_scope": 'own' if owner is not None else 'accessible',
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+            "truncated": has_more,
+            "next_offset": offset + len(results) if has_more else None,
+            "request_id": request.state.request_id,
+            "query_status": "success",
+
         }
 
     except HTTPException:
@@ -587,518 +630,87 @@ def search_contacts(
 # Sales Intake
 # ============================================================
 
+@app.post('/api/crm/batches/preview')
+def preview_crm_batch(data: dict, request: Request):
+    from app.crm.batch import BatchPreview, BatchService
+    try:
+        return BatchService().preview(request.state.principal,BatchPreview.model_validate(data))
+    except ValueError as error:
+        from app.crm.errors import intake_error_message
+        raise HTTPException(400,intake_error_message(error))
+
+
+@app.post('/api/crm/identity/review')
+def review_crm_identity(data: dict, request: Request):
+    from app.crm.identity_review import IdentityReviewAction,IdentityReviewService,IdentityReviewError
+    from app.crm.errors import intake_error_message
+    try:
+        action=IdentityReviewAction.model_validate(data)
+        service=IdentityReviewService()
+        if action.action=='inspect':
+            if not action.batch_id or not action.row or action.review_token or action.decisions:
+                raise IdentityReviewError('查询候选须指定原批次和行号，不附核实结论')
+            return service.inspect(request.state.principal,str(action.batch_id),action.row)
+        if not action.review_token or action.batch_id or action.row:
+            raise IdentityReviewError('核实建议须使用本次核实凭据，不附其他批次或行号')
+        return service.propose(request.state.principal,action.review_token,
+                               [item.model_dump() for item in action.decisions])
+    except ValueError as error:
+        raise HTTPException(400,intake_error_message(error))
+
+
+@app.post('/api/crm/batches/action')
+def crm_batch_action(data: dict, request: Request):
+    from app.crm.batch import BatchAction, BatchService
+    try:
+        action=BatchAction.model_validate(data)
+        if action.action in ('confirm','resume') and not action.scope_hash:
+            raise HTTPException(400,'确认缺少原预览范围凭据，请重新核对')
+        return BatchService().handle(request.state.principal,action.action,str(action.batch_id),request.state.request_id,expected_scope_hash=action.scope_hash,include_company_only=action.include_company_only,selected_rows=action.selected_rows)
+    except ValueError as error:
+        from app.crm.errors import intake_error_code, intake_error_message
+        raise HTTPException(409,intake_error_message(error),headers={'x-utide-error-code':intake_error_code(error)})
+
+
+@app.post('/api/crm/records/read')
+def read_crm_record(data: dict, request: Request):
+    from app.crm.record_read import RecordRead, read_record
+    try:
+        model=RecordRead.model_validate(data)
+    except ValueError:
+        raise HTTPException(400,'读取记录请提供有效的对象类型、记录编号和客户编号')
+    return read_record(request.state.principal,model,connect=get_connection)
+
+
+@app.post('/api/crm/intake/preview')
+def preview_crm_intake(data: dict, request: Request):
+    from app.crm.operations import IntakePayload, IntakeService
+    try:
+        return IntakeService(connect=get_connection).preview(request.state.principal, IntakePayload.model_validate(data))
+    except ValueError as error:
+        import logging
+        from app.crm.errors import intake_error_code, intake_error_message
+        logging.getLogger('uvicorn.error').info(
+            'CRM intake preview rejected request_id=%s reason=%s',
+            getattr(request.state,'request_id',None),intake_error_code(error))
+        raise HTTPException(400,intake_error_message(error))
+
+
+@app.post('/api/crm/intake/confirm')
+def confirm_crm_intake(data: dict, request: Request):
+    from app.crm.operations import IntakeService
+    if not {'confirmation_token'}<=set(data)<={'confirmation_token','include_company_only'} or not isinstance(data['confirmation_token'],str) or len(data['confirmation_token'])>200 or type(data.get('include_company_only',False)) is not bool:
+        raise HTTPException(400, '确认必须单独提交原预览凭证')
+    try:
+        return IntakeService(connect=get_connection).confirm(request.state.principal, data['confirmation_token'], request.state.request_id,include_company_only=data.get('include_company_only',False))
+    except ValueError as error:
+        from app.crm.errors import intake_error_code, intake_error_message
+        raise HTTPException(409,intake_error_message(error),headers={'x-utide-error-code':intake_error_code(error)})
+
+
 @app.post("/api/sales-intake")
 def create_sales_intake(data: SalesIntake, request: Request):
-    principal = request.state.principal
-    principal.scope('crm', 'write')
-    data.actor = ActorInput(wecom_userid=principal.salesperson_id or principal.userid,
-                            display_name=principal.display_name)
-    data.activity.salesperson = principal.display_name
-
-    try:
-        with get_connection() as conn:
-            with conn.cursor() as cur:
-
-                # ==================================================
-                # 1. CUSTOMER
-                # ==================================================
-
-                from app.leads.store import guard_customer_intake
-                resolved_customer=guard_customer_intake(cur,principal,data.customer.customer_name,
-                                                       data.contact.email if data.contact else '')
-                matches=[]
-                if resolved_customer is not None:
-                    cur.execute('SELECT id,salesperson_userid FROM customers WHERE id=%s FOR UPDATE',(resolved_customer,))
-                    matches=cur.fetchall()
-                for match in matches:
-                    principal.require('crm', 'write', match[1])
-                row = matches[0] if matches else None
-
-                if row:
-                    customer_id = row[0]
-                    customer_created = False
-
-                else:
-                    cur.execute(
-                        """
-                        INSERT INTO customers (
-                            customer_name,
-                            customer_type,
-                            country_region,
-                            source,
-                            salesperson_userid,
-                            salesperson_name,
-                            sync_status
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, 'pending')
-                        RETURNING id
-                        """,
-                        (
-                        data.customer.customer_name,
-                        data.customer.customer_type,
-                        data.customer.country_region,
-                        data.customer.source,
-                        data.actor.wecom_userid,
-                        data.actor.display_name
-                        )
-                    )
-
-                    customer_id = cur.fetchone()[0]
-
-                    db_customer_code = f"DBCUST-{customer_id:06d}"
-
-                    cur.execute(
-                        """
-                        UPDATE customers
-                        SET db_customer_code = %s
-                        WHERE id = %s
-                        """,
-                        (
-                            db_customer_code,
-                            customer_id
-                        )
-                    )
-
-                    customer_created = True
-
-                # ==================================================
-                # 2. CONTACT
-                # ==================================================
-
-                contact_id = None
-                contact_created = False
-
-                if data.contact:
-
-                    existing_contact = None
-
-                    if data.contact.email:
-                        cur.execute(
-                            """
-                            SELECT id
-                            FROM contacts
-                            WHERE LOWER(email) = LOWER(%s) AND customer_id = %s
-                            LIMIT 1
-                            """,
-                            (data.contact.email, customer_id)
-                        )
-
-                        existing_contact = cur.fetchone()
-
-                    if not existing_contact:
-                        cur.execute(
-                            """
-                            SELECT id
-                            FROM contacts
-                            WHERE
-                                customer_id = %s
-                                AND LOWER(contact_name) = LOWER(%s)
-                            LIMIT 1
-                            """,
-                            (
-                                customer_id,
-                                data.contact.contact_name
-                            )
-                        )
-
-                        existing_contact = cur.fetchone()
-
-                    if existing_contact:
-                        contact_id = existing_contact[0]
-
-                    else:
-                        cur.execute(
-                            """
-                            INSERT INTO contacts (
-                                customer_id,
-                                contact_name,
-                                position,
-                                department,
-                                email,
-                                phone,
-                                salesperson_userid,
-                                salesperson_name,
-                                sync_status
-                            )
-                            VALUES (
-                                %s, %s, %s, %s, %s, %s,
-                                %s, %s, 'pending'
-                            )
-                            RETURNING id
-                            """,
-                            (
-                                customer_id,
-                                data.contact.contact_name,
-                                data.contact.position,
-                                data.contact.department,
-                                data.contact.email,
-                                data.contact.phone,
-                                data.actor.wecom_userid,
-                                data.actor.display_name
-                            )
-                        )
-
-                        contact_id = cur.fetchone()[0]
-
-                        db_contact_code = f"DBCONT-{contact_id:06d}"
-
-                        cur.execute(
-                            """
-                            UPDATE contacts
-                            SET db_contact_code = %s
-                            WHERE id = %s
-                            """,
-                            (
-                                db_contact_code,
-                                contact_id
-                            )
-                        )
-
-                        contact_created = True
-
-                # ==================================================
-                # 3. OPPORTUNITY
-                # ==================================================
-
-                opportunity_id = None
-                opportunity_created = False
-
-                if (
-                    data.opportunity
-                    and data.opportunity.should_create_or_update
-                ):
-
-                    cur.execute(
-                        """
-                        SELECT id
-                        FROM opportunities
-                        WHERE
-                            customer_id = %s
-                            AND LOWER(COALESCE(product_name, ''))
-                                = LOWER(COALESCE(%s, ''))
-                            AND status = 'open'
-                        LIMIT 1
-                        """,
-                        (
-                            customer_id,
-                            data.opportunity.product_name
-                        )
-                    )
-
-                    existing_opportunity = cur.fetchone()
-
-                    if existing_opportunity:
-                        opportunity_id = existing_opportunity[0]
-
-
-                        cur.execute(
-                            """
-                            UPDATE opportunities
-                            SET
-                                contact_id = COALESCE(%s, contact_id),
-                                stage = COALESCE(%s, stage),
-                                expected_quantity_g =
-                                    COALESCE(%s, expected_quantity_g),
-                                purchase_frequency =
-                                    COALESCE(%s, purchase_frequency),
-
-                                customer_supply_chain_role =
-                                    COALESCE(%s, customer_supply_chain_role),
-                                purchase_source =
-                                    COALESCE(%s, purchase_source),
-                                purchase_specifications =
-                                    COALESCE(%s, purchase_specifications),
-                                unit =
-                                    COALESCE(%s, unit),
-                                core_quality_kpi =
-                                    COALESCE(%s, core_quality_kpi),
-
-                                decision_maker =
-                                    COALESCE(%s, decision_maker),
-                                customer_need =
-                                    COALESCE(%s, customer_need),
-                                core_concern =
-                                    COALESCE(%s, core_concern),
-                                next_action =
-                                    COALESCE(%s, next_action),
-                                expected_close_cycle =
-                                    COALESCE(%s, expected_close_cycle),
-
-                                sync_status = 'pending',
-                                updated_at = CURRENT_TIMESTAMP
-                            WHERE id = %s
-                            """,
-                            (
-                                contact_id,
-                                data.opportunity.stage,
-                                data.opportunity.expected_quantity_g,
-                                data.opportunity.purchase_frequency,
-
-                                data.opportunity.customer_supply_chain_role,
-                                data.opportunity.purchase_source,
-                                data.opportunity.purchase_specifications,
-                                data.opportunity.unit,
-                                data.opportunity.core_quality_kpi,
-
-                                data.opportunity.decision_maker,
-                                data.opportunity.customer_need,
-                                data.opportunity.core_concern,
-                                data.opportunity.next_action,
-                                data.opportunity.expected_close_cycle,
-                                opportunity_id,
-                            ),
-                        )
-                    else:
-                        cur.execute(
-                            """
-                            INSERT INTO opportunities (
-                                customer_id,
-                                contact_id,
-                                product_name,
-                                stage,
-                                expected_quantity_g,
-                                purchase_frequency,
-
-                                customer_supply_chain_role,
-                                purchase_source,
-                                purchase_specifications,
-                                unit,
-                                core_quality_kpi,
-
-                                decision_maker,
-                                customer_need,
-                                core_concern,
-                                next_action,
-                                expected_close_cycle,
-
-                                salesperson_userid,
-                                salesperson_name,
-                                sync_status
-                            )
-                            VALUES (
-                                %s, %s, %s, %s, %s, %s,
-                                %s, %s, %s, %s, %s,
-                                %s, %s, %s, %s, %s,
-                                %s, %s, 'pending'
-                            )
-                            RETURNING id
-                            """,
-                            (
-                                customer_id,
-                                contact_id,
-                                data.opportunity.product_name,
-                                data.opportunity.stage,
-                                data.opportunity.expected_quantity_g,
-                                data.opportunity.purchase_frequency,
-
-                                data.opportunity.customer_supply_chain_role,
-                                data.opportunity.purchase_source,
-                                data.opportunity.purchase_specifications,
-                                data.opportunity.unit,
-                                data.opportunity.core_quality_kpi,
-
-                                data.opportunity.decision_maker,
-                                data.opportunity.customer_need,
-                                data.opportunity.core_concern,
-                                data.opportunity.next_action,
-                                data.opportunity.expected_close_cycle,
-
-                                data.actor.wecom_userid,
-                                data.actor.display_name,
-                            ),
-                        )
-                        opportunity_id = cur.fetchone()[0]
-
-                        db_opportunity_code = (
-                            f"DBOPP-{opportunity_id:06d}"
-                        )
-
-                        cur.execute(
-                            """
-                            UPDATE opportunities
-                            SET db_opportunity_code = %s
-                            WHERE id = %s
-                            """,
-                            (
-                                db_opportunity_code,
-                                opportunity_id
-                            )
-                        )
-
-                        opportunity_created = True
-
-                # ==================================================
-                # 4. SALES ACTIVITY
-                # ==================================================
-
-                cur.execute(
-                    """
-                    INSERT INTO sales_activities (
-                        customer_id,
-                        contact_id,
-                        opportunity_id,
-
-                        activity_type,
-                        channel,
-                        raw_text,
-                        ai_summary,
-
-                        product_name,
-                        subject,
-
-                        customer_request,
-                        demand_quantity_g,
-                        demand_unit,
-
-                        target_unit_price,
-                        target_price_currency,
-
-                        is_quoted,
-                        quoted_unit_price,
-                        quote_currency,
-
-                        estimated_deal_amount,
-                        estimated_deal_currency,
-
-                        main_competitor,
-                        main_obstacle,
-
-                        next_action,
-                        next_followup_date,
-
-                        lost_reason,
-                        pause_reason,
-
-                        duration_minutes,
-                        is_effective,
-                        is_sample_sent,
-
-                        notes,
-
-                        salesperson,
-                        salesperson_userid,
-                        salesperson_name,
-
-                        sync_status
-                    )
-                    VALUES (
-                        %s, %s, %s,
-                        %s, %s, %s, %s,
-                        %s, %s,
-                        %s, %s, %s,
-                        %s, %s,
-                        %s, %s, %s,
-                        %s, %s,
-                        %s, %s,
-                        %s, %s,
-                        %s, %s,
-                        %s, %s, %s,
-                        %s,
-                        %s, %s, %s,
-                        'pending'
-                    )
-                    RETURNING id
-                    """,
-                    (
-                        customer_id,
-                        contact_id,
-                        opportunity_id,
-
-                        data.activity.activity_type,
-                        data.activity.channel,
-                        data.activity.raw_text,
-                        data.activity.ai_summary,
-
-                        data.activity.product_name,
-                        data.activity.subject,
-
-                        data.activity.customer_request,
-                        data.activity.demand_quantity_g,
-                        data.activity.demand_unit,
-
-                        data.activity.target_unit_price,
-                        data.activity.target_price_currency,
-
-                        data.activity.is_quoted,
-                        data.activity.quoted_unit_price,
-                        data.activity.quote_currency,
-
-                        data.activity.estimated_deal_amount,
-                        data.activity.estimated_deal_currency,
-
-                        data.activity.main_competitor,
-                        data.activity.main_obstacle,
-
-                        data.activity.next_action,
-                        data.activity.next_followup_date,
-
-                        data.activity.lost_reason,
-                        data.activity.pause_reason,
-
-                        data.activity.duration_minutes,
-                        data.activity.is_effective,
-                        data.activity.is_sample_sent,
-
-                        data.activity.notes,
-
-                        data.activity.salesperson,
-                        data.actor.wecom_userid,
-                        data.actor.display_name,
-                    ),
-                )
-                activity_id = cur.fetchone()[0]
-
-                db_activity_code = (
-                    f"DBACT-{activity_id:06d}"
-                )
-
-                cur.execute(
-                    """
-                    UPDATE sales_activities
-                    SET db_activity_code = %s
-                    WHERE id = %s
-                    """,
-                    (
-                        db_activity_code,
-                        activity_id
-                    )
-                )
-
-            acl.audit(principal.userid, 'crm', 'sales_intake', 'success',
-                      request.state.request_id, conn=conn)
-            conn.commit()
-
-        return {
-            "status": "success",
-
-            "customer": {
-                "id": customer_id,
-                "created": customer_created
-            },
-
-            "contact": {
-                "id": contact_id,
-                "created": contact_created
-            } if data.contact else None,
-
-            "opportunity": {
-                "id": opportunity_id,
-                "created": opportunity_created
-            } if data.opportunity else None,
-
-            "activity": {
-                "id": activity_id,
-                "created": True
-            }
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail="操作失败，请联系管理员"
-        )
+    return execute_intake(data, request.state.principal, request.state.request_id, get_connection)
 
 
 @app.get('/api/ai-customers/search')

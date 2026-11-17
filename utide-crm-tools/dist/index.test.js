@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
@@ -7,12 +7,17 @@ import { getToolPluginMetadata } from 'openclaw/plugin-sdk/tool-plugin';
 import entry, { sender, rejectIdentity, signedHeaders } from './index.js';
 const ctx = { agentId: 'wecom-crm', messageChannel: 'wecom', agentAccountId: 'default', requesterSenderId: 'QiGang', sessionKey: 'agent:wecom-crm:wecom:direct:qigang' };
 describe('trusted identity', () => {
-    it('declares six protected tools', () => expect(getToolPluginMetadata(entry)?.tools).toHaveLength(6));
+    it('declares protected tools including independent CRM preview and confirmation', () => {
+        const tools = getToolPluginMetadata(entry)?.tools;
+        expect(tools).toHaveLength(13);
+        expect(tools?.some(tool => tool.name === 'utide_read_file')).toBe(true);
+        expect(tools?.some(tool => tool.name === 'utide_crm_record_read')).toBe(true);
+    });
     it('preserves trusted sender case', () => expect(sender(ctx)).toBe('QiGang'));
     it.each([{ requesterSenderId: undefined }, { agentId: 'main' }, { messageChannel: 'webchat' }, { agentAccountId: 'other' },
         { sessionKey: 'agent:wecom-crm:wecom:group:qigang' }, { sessionKey: 'agent:wecom-crm:wecom:direct:cxw' }])('rejects untrusted contexts %j', change => expect(() => sender({ ...ctx, ...change })).toThrow());
     it.each([{ actor: { wecom_userid: 'cxw' } }, { user_id: 'cxw' }, { activity: { salesperson_id: 'cxw' } }, { customer: { outreach_owner_userid: 'QiGang' } },
-        { auto_save: true }, { grant: 'v1.x.y' }, { authorization: 'save' }, { intent: 'save' }, { skip_confirmation: true }])('rejects identity claims %j', p => expect(() => rejectIdentity(p)).toThrow());
+        { auto_save: true }, { grant: 'v1.x.y' }, { authorization: 'save' }, { intent: 'save' }, { skip_confirmation: true }, { include_company_only: true }])('rejects identity claims %j', p => expect(() => rejectIdentity(p)).toThrow());
     it('allows ordinary business fields', () => expect(() => rejectIdentity({ customer: { customer_name: 'Example' }, activity: { summary: 'test' } })).not.toThrow());
     it('signature binds actor, path and body', () => {
         const sign = (actor, path, body) => signedHeaders(actor, 'POST', path, body, 'test-key', '123', '0'.repeat(32))['x-utide-signature'];
@@ -22,6 +27,46 @@ describe('trusted identity', () => {
     });
 });
 describe('deployment configuration', () => {
+    it('forwards current channel send and context grants to the API without model supplied authority', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'utide-send-headers-'));
+        const previous = process.env.UTIDE_SAVE_GRANT_DIR;
+        process.env.UTIDE_SAVE_GRANT_DIR = dir;
+        try {
+            const key = join(dir, 'bridge.key');
+            await writeFile(key, 'test-key');
+            const { grantFile } = await import('../save-grant.mjs');
+            const tokens = {};
+            for (const [folder, intent] of [['sending', 'send'], ['contexts', 'no_save']]) {
+                await mkdir(join(dir, folder), { recursive: true });
+                const payload = Buffer.from(JSON.stringify({ v: 1, actor: 'QiGang', session: ctx.sessionKey, task: 't', intent, jti: 'j', iat: Date.now(), exp: Date.now() + 600000 })).toString('base64url');
+                tokens[folder] = `v1.${payload}.${createHmac('sha256', 'test-key').update(`utide-save-grant-v1\n${payload}`).digest('base64url')}`;
+                await writeFile(grantFile(join(dir, folder), 'QiGang', ctx.sessionKey), JSON.stringify({ token: tokens[folder] }));
+            }
+            const scope = { draft_id: '11111111-1111-4111-8111-111111111111', raw_hash: 'read-hash', subject_hash: 'a'.repeat(64) };
+            const claims = JSON.parse(Buffer.from(tokens.sending.split('.')[1], 'base64url').toString());
+            const reviewPayload = Buffer.from(JSON.stringify({ ...claims, intent: 'send_review', scope })).toString('base64url');
+            const reviewToken = `v1.${reviewPayload}.${createHmac('sha256', 'test-key').update(`utide-save-grant-v1\n${reviewPayload}`).digest('base64url')}`;
+            const fetcher = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ type: 'result', state: 'accepted' }) })
+                .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ type: 'result', state: 'send_preview', review_token: reviewToken }) });
+            vi.stubGlobal('fetch', fetcher);
+            const command = await tool({ apiOrigin: 'http://api:8000', bridgeKeyPath: key }, ctx, 4);
+            await command.execute('internal-preview', { mail_send_action: { action: 'preview', draft_id: scope.draft_id } });
+            await command.execute('send', { mail_send_action: { action: 'send', send_id: '22222222-2222-4222-8222-222222222222' } });
+            expect(fetcher).toHaveBeenCalledTimes(2);
+            const headers = fetcher.mock.calls[1][1].headers;
+            const bound = JSON.parse(Buffer.from(headers['x-utide-send-grant'].split('.')[1], 'base64url').toString());
+            expect(bound.scope).toEqual(scope);
+            expect(bound.jti).toBe(claims.jti);
+            expect(headers['x-utide-context-grant']).toBe(tokens.contexts);
+        }
+        finally {
+            if (previous === undefined)
+                delete process.env.UTIDE_SAVE_GRANT_DIR;
+            else
+                process.env.UTIDE_SAVE_GRANT_DIR = previous;
+            await rm(dir, { recursive: true, force: true });
+        }
+    });
     it.each(['single', 'batch'])('does not forward a new draft after a %s edit failure in the same signed turn', async (kind) => {
         const dir = await mkdtemp(join(tmpdir(), 'utide-stop-'));
         const previous = process.env.UTIDE_SAVE_GRANT_DIR;
@@ -105,10 +150,130 @@ describe('deployment configuration', () => {
         expect(command.description).toContain('收件人可留空');
     });
     afterEach(() => vi.unstubAllGlobals());
+    it('queues a local question without an API call and blocks timeout CRM actions', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'utide-choice-tool-'));
+        const previous = process.env.UTIDE_SAVE_GRANT_DIR;
+        process.env.UTIDE_SAVE_GRANT_DIR = dir;
+        try {
+            const { ConversationStore } = await import('../conversation.mjs');
+            const store = new ConversationStore();
+            const who = { actor: 'QiGang', session: ctx.sessionKey, account: 'default', agent: 'wecom-crm' };
+            store.bind({ ...who, chatId: 'QiGang', task: ctx.sessionKey + '#1', intent: 'save', request: '帮我准备邮件' });
+            const fetcher = vi.fn();
+            vi.stubGlobal('fetch', fetcher);
+            const key = join(dir, 'bridge.key');
+            await writeFile(key, 'test-key');
+            const { grantFile } = await import('../save-grant.mjs');
+            const batch = '11111111-1111-4111-8111-111111111111';
+            const payload = Buffer.from(JSON.stringify({ actor: 'QiGang', session: ctx.sessionKey,
+                task: ctx.sessionKey + '#1:' + batch, intent: 'no_save', iat: Date.now(), exp: Date.now() + 600000 })).toString('base64url');
+            const token = 'v1.' + payload + '.' + createHmac('sha256', 'test-key').update('utide-save-grant-v1\n' + payload).digest('base64url');
+            await mkdir(join(dir, 'contexts'));
+            await writeFile(grantFile(join(dir, 'contexts'), 'QiGang', ctx.sessionKey), JSON.stringify({ token }));
+            const factories = [];
+            await entry.register({ pluginConfig: { bridgeKeyPath: key }, registerTool: (factory) => factories.push(factory) });
+            const command = factories.map(factory => factory(ctx)).find(value => value.name === 'utide_agent_command');
+            const result = await command.execute('ask', { question_action: { kind: 'selection', question: '选择语言', context: '准备Acme邮件', options: ['英文', '中文'], recommended: 1 } });
+            expect(result.content[0].text).toContain('awaiting_user');
+            expect(fetcher).not.toHaveBeenCalled();
+            expect(store.read(who).batchId).toBe(batch);
+            const row = store.read(who);
+            row.question.state = 'answered';
+            row.automatic = true;
+            store.bind(row);
+            const denied = await command.execute('crm', { lead_action: { action: 'ensure', company_name: 'Acme' } });
+            expect(denied.isError).toBe(true);
+            expect(fetcher).not.toHaveBeenCalled();
+        }
+        finally {
+            await rm(dir, { recursive: true, force: true });
+            if (previous === undefined)
+                delete process.env.UTIDE_SAVE_GRANT_DIR;
+            else
+                process.env.UTIDE_SAVE_GRANT_DIR = previous;
+        }
+    });
+    it('blocks legacy direct CRM writes without a backend request', async () => {
+        const fetcher = vi.fn();
+        vi.stubGlobal('fetch', fetcher);
+        const legacy = await tool({ apiOrigin: 'http://synthetic-api:8000', bridgeKeyPath: join(tmpdir(), 'unused.key') }, ctx, 3);
+        const result = await legacy.execute('legacy', { customer: { customer_name: 'Synthetic' }, activity: { raw_text: 'Meeting' } });
+        expect(result.isError).toBe(true);
+        expect(fetcher).not.toHaveBeenCalled();
+        expect(result.content[0].text).toContain('utide_crm_intake_preview');
+    });
+    it('requires a real answer to the stored CRM preview before making a confirm request', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'utide-crm-confirm-'));
+        const previous = process.env.UTIDE_SAVE_GRANT_DIR;
+        process.env.UTIDE_SAVE_GRANT_DIR = dir;
+        try {
+            const key = join(dir, 'bridge.key');
+            await writeFile(key, 'test-key');
+            const config = { apiOrigin: 'http://synthetic-api:8000', bridgeKeyPath: key };
+            const { ConversationStore } = await import('../conversation.mjs');
+            const store = new ConversationStore(), who = { actor: 'QiGang', session: ctx.sessionKey, account: 'default', agent: 'wecom-crm' };
+            store.bind({ ...who, chatId: 'QiGang', task: 'synthetic-task', request: '录入客户' });
+            const fetcher = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ type: 'confirmation', confirmation_token: 'ci.synthetic', preview: { customer: { customer_name: 'Synthetic' } } }) });
+            vi.stubGlobal('fetch', fetcher);
+            const preview = await tool(config, ctx, 7), confirm = await tool(config, ctx, 8);
+            await preview.execute('preview', { customer: { customer_name: 'Synthetic' } });
+            const denied = await confirm.execute('self-confirm', { confirmation_token: 'ci.synthetic' });
+            expect(denied.isError).toBe(true);
+            expect(fetcher).toHaveBeenCalledTimes(1);
+            await store.deliver(who, async () => { });
+            store.answer(who, '1');
+            fetcher.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'pg_saved' }) });
+            await confirm.execute('human-confirm', { confirmation_token: 'ci.synthetic' });
+            expect(fetcher).toHaveBeenCalledTimes(2);
+        }
+        finally {
+            await rm(dir, { recursive: true, force: true });
+            if (previous === undefined)
+                delete process.env.UTIDE_SAVE_GRANT_DIR;
+            else
+                process.env.UTIDE_SAVE_GRANT_DIR = previous;
+        }
+    });
+    it('only the delivered company-only choice injects the backend approval flag', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'utide-company-only-'));
+        const previous = process.env.UTIDE_SAVE_GRANT_DIR;
+        process.env.UTIDE_SAVE_GRANT_DIR = dir;
+        try {
+            const key = join(dir, 'bridge.key');
+            await writeFile(key, 'test-key');
+            const config = { apiOrigin: 'http://synthetic-api:8000', bridgeKeyPath: key };
+            const { ConversationStore } = await import('../conversation.mjs');
+            const store = new ConversationStore(), who = { actor: 'QiGang', session: ctx.sessionKey, account: 'default', agent: 'wecom-crm' };
+            store.bind({ ...who, chatId: 'QiGang', task: 'synthetic-task', request: '录入客户' });
+            const fetcher = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ type: 'confirmation', confirmation_token: 'ci.company', review_state: 'confirmable', preview: { customer: { customer_name: 'Synthetic' } } }) });
+            vi.stubGlobal('fetch', fetcher);
+            await (await tool(config, ctx, 7)).execute('preview', { customer: { customer_name: 'Synthetic' } });
+            const questionId = store.read(who).question.id;
+            const command = await tool(config, ctx, 4);
+            const blocked = await command.execute('replace', { question_action: { kind: 'confirmation', question: 'again', context: 'again', options: ['确认录入', '取消'] } });
+            expect(blocked.isError).toBe(true);
+            expect(store.read(who).question.id).toBe(questionId);
+            await store.deliver(who, async () => { });
+            expect(store.read(who).question.options).toEqual(['只录公司', '取消']);
+            store.answer(who, '只录公司');
+            fetcher.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'pg_saved' }) });
+            await (await tool(config, ctx, 8)).execute('confirm', { confirmation_token: 'ci.company' });
+            expect(JSON.parse(fetcher.mock.calls[1][1].body).include_company_only).toBe(true);
+        }
+        finally {
+            await rm(dir, { recursive: true, force: true });
+            if (previous === undefined)
+                delete process.env.UTIDE_SAVE_GRANT_DIR;
+            else
+                process.env.UTIDE_SAVE_GRANT_DIR = previous;
+        }
+    });
     async function tool(config, context = ctx, index = 0) {
         const factories = [];
         await entry.register({ pluginConfig: config, registerTool: (factory) => factories.push(factory) });
-        return factories[index](context);
+        const names = ['utide_search_customers', 'utide_search_contacts', 'utide_search_ai_customers',
+            'utide_sales_intake', 'utide_agent_command', 'utide_search_intelligence', 'utide_read_file', 'utide_crm_intake_preview', 'utide_crm_intake_confirm', 'utide_crm_batch_preview', 'utide_crm_batch_action'];
+        return factories.map(factory => factory(context)).find(value => value.name === names[index]);
     }
     it('routes two trusted robot accounts with separate keys and never falls back on failure', async () => {
         const dir = await mkdtemp(join(tmpdir(), 'utide-routes-'));
@@ -162,6 +327,9 @@ describe('deployment configuration', () => {
         expect(schema).toContain('batch_status');
         expect(schema).toContain('company_start');
         expect(schema).toContain('company_status');
+        expect(schema).toContain('company_step');
+        expect(schema).toContain('business_purpose');
+        expect(schema).toContain('assessment');
         expect(command.description).toContain('无需邮箱绑定');
         expect(command.description).toContain('GlobalBasic');
         expect(command.description).toContain('最多3家公司并行');

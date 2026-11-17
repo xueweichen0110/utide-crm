@@ -8,6 +8,22 @@ from tests import test_mail_pilot as pilot_tests
 
 BODY="Hello,\n\nWe manufacture peptides and provide analytical documents for your sourcing review.\nAre you the appropriate person to contact about peptide sourcing?"
 
+class ClientAddressEncodingTests(unittest.TestCase):
+    def test_quoted_encoded_display_names_keep_exact_envelope(self):
+        from app.mail.draft_recovery import _headers_match
+        raw=b'From: "=?utf-8?b?TmVw?=" <a@example.test>\nTo: "=?utf-8?b?U2FpbG9y?=" <client@example.test>\nSubject: Test\n\n'
+        actual=BytesParser(policy=policy.default).parsebytes(raw)
+        expected=BytesParser(policy=policy.default).parsebytes(b'From: a@example.test\nTo: client@example.test\nSubject: Test\n\n')
+        self.assertTrue(actual['From'].defects)
+        self.assertEqual(_headers_match(actual,expected),'client@example.test')
+        changed=BytesParser(policy=policy.default).parsebytes(raw.replace(b'client@example.test',b'other@example.test'))
+        with self.assertRaises(ValueError):_headers_match(changed,expected)
+
+    def test_other_malformed_addresses_remain_rejected(self):
+        from app.mail.draft_recovery import _addresses
+        actual=BytesParser(policy=policy.default).parsebytes(b'To: broken@@example.test\n\n')
+        with self.assertRaises(ValueError):_addresses(actual,'To')
+
 
 class Mailbox:
     capabilities=(b'UIDPLUS',)
@@ -40,6 +56,27 @@ class Mailbox:
 
 class DraftRecoveryTests(unittest.TestCase):
     setUp=pilot_tests.PilotWorkflowTests.setUp
+
+    def test_short_manually_edited_unique_draft_rebinds_and_replaces_original(self):
+        self.box=Mailbox();self.service.connector=lambda _actor:(self.box,'Drafts')
+        request={'action':'draft','to':'client@example.test','subject':'Short rewrite',
+                 'body':'第一段：产品。\n\n第二段：周五。'}
+        saved=self.service.save_reviewed(self.a,request)
+        message=BytesParser(policy=policy.default).parsebytes(self.box.messages[b'7'])
+        del message['X-Utide-Draft-ID']
+        message.replace_header('Message-ID','<client-rewritten@example.test>')
+        message.set_content(request['body'].replace('周五','周六'))
+        raw=message.as_bytes().replace(b'From: a@example.test',b'From: "=?utf-8?b?TmVw?=" <a@example.test>')
+        raw=raw.replace(b'To: client@example.test',b'To: "=?utf-8?b?U2FpbG9y?=" <client@example.test>')
+        self.assertTrue(BytesParser(policy=policy.default).parsebytes(raw)['From'].defects)
+        self.box.messages[b'7']=raw
+        result=self.service.save_reviewed(self.a,{**request,'edit_id':saved['draft_id'],
+            'body':request['body'].replace('产品。','产品已更新。')})
+        self.assertEqual(result['state'],'draft_created',result)
+        self.assertIn('产品已更新',result['data']['body'])
+        self.assertIn('周六',result['data']['body'])
+        self.assertEqual(len(self.box.messages),1)
+        self.assertIn(('EXPUNGE',(b'7',)),self.box.commands)
 
     def existing(self):
         self.store=pilot_tests.FakeStore();self.service.store=self.store
@@ -80,8 +117,8 @@ class DraftRecoveryTests(unittest.TestCase):
         self.assertEqual(len(self.box.appended),1)
         self.assertFalse(self.box.deleted)
 
-    def test_changed_recipient_or_body_or_thread_or_attachments_cannot_recover(self):
-        for mode in ('recipient','body','thread','attachment','other_draft_id'):
+    def test_changed_recipient_or_thread_or_attachments_cannot_recover(self):
+        for mode in ('recipient','thread','attachment','other_draft_id'):
             with self.subTest(mode=mode):
                 request,saved=self.existing()
                 message=BytesParser(policy=policy.default).parsebytes(self.box.messages[b'7'])
@@ -101,6 +138,25 @@ class DraftRecoveryTests(unittest.TestCase):
         result=self.service.save_reviewed(self.a,{**request,'body':BODY.replace('manufacture','supply'),'edit_id':saved['draft_id']})
         self.assertEqual(result['state'],'outcome_unknown',result)
         self.assertFalse(self.box.deleted)
+        self.assertTrue(result['write_progress']['append_accepted'])
+        self.assertFalse(result['write_progress']['old_expunged'])
+        self.assertEqual(result['write_progress']['stage'],'recheck_original')
+
+    def test_delete_failure_identifies_both_versions_and_never_repeats_append(self):
+        request,saved=self.existing()
+        original_uid=self.box.uid
+        def fail_delete(command,*args):
+            if command=='STORE':return 'NO',[b'synthetic rejection']
+            return original_uid(command,*args)
+        self.box.uid=fail_delete
+        result=self.service.save_reviewed(self.a,{**request,'body':BODY.replace('manufacture','supply'),'edit_id':saved['draft_id']})
+        self.assertEqual(result['state'],'outcome_unknown')
+        self.assertEqual(result['edit_id'],saved['draft_id'])
+        self.assertNotEqual(result['draft_id'],saved['draft_id'])
+        self.assertEqual(result['write_progress']['stage'],'mark_original_deleted')
+        row=next(r for r in self.store.actions.values() if r['id']==result['draft_id'])
+        self.service.execute_reviewed_action(self.a,'a@example.test',row)
+        self.assertEqual(len(self.box.appended),2)
 
     @patch('app.mail.draft_merge.bridge_key',return_value=b'synthetic')
     def test_read_and_revision_reject_mailbox_uidvalidity_change(self,_key):

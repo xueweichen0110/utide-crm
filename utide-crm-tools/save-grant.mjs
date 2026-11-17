@@ -32,7 +32,7 @@ export function readGrant(dir, actor, session, key, now=Date.now()) {
     const claims=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
     if(claims.actor!==actor || claims.session!==session || claims.exp<=now
         || claims.iat>now+60000 || claims.exp-claims.iat>3600000
-        || !['save','no_save'].includes(claims.intent))return null;
+        || !['save','no_save','send','batch_send','batch_review','cleanup'].includes(claims.intent))return null;
     return token;
   } catch { return null; }
 }

@@ -22,7 +22,7 @@ function matchStatus(item,company,officialWebsite,text) {
   return 'unmatched';
 }
 
-export function compactResults(data, company = '', {officialWebsite=''} = {}) {
+export function compactResults(data, company = '', {officialWebsite='',researchText=false} = {}) {
   const exact=[];const candidates=[];const seen=new Set();
   for (const item of Array.isArray(data?.pageItems) ? data.pageItems : []) {
     if (typeof item.link !== 'string' || item.link.length > 2000 || !/^https?:\/\//i.test(item.link) || seen.has(item.link)) continue;
@@ -36,13 +36,14 @@ export function compactResults(data, company = '', {officialWebsite=''} = {}) {
       description: text.slice(0, 800),description_truncated: text.length > 800,
       score: typeof item.rerankScore==='number'?item.rerankScore:null,
       match_status:status,evidence_status:evidence.evidence_status,contacts:evidence.contacts,facts:evidence.facts,
+      ...(researchText?{research_text:text.slice(0,12000)}:{}),
     };
     (status==='exact'?exact:candidates).push(output);
   }
   const byQuality=(a,b)=>(a.match_status==='exact'?0:1)-(b.match_status==='exact'?0:1)
     ||(b.score??-1)-(a.score??-1);
   exact.sort(byQuality);candidates.sort(byQuality);
-  const items=exact.slice(0,4).map((item,index)=>({...item,position:index+1}));
+  const items=exact.slice(0,researchText?8:4).map((item,index)=>({...item,position:index+1}));
   const possible=candidates.slice(0,2).map(({title,url,score})=>({title,url,score,match_status:'possible'}));
   return {
     success: items.length > 0,
@@ -65,7 +66,7 @@ function getApiKey() {
   throw new Error('missing_api_key');
 }
 
-export async function search(query, company = '', engineType = 'GlobalBasic', officialWebsite = '') {
+export async function search(query, company = '', engineType = 'GlobalBasic', officialWebsite = '', researchText=false) {
   if(!['GlobalBasic','GlobalAdvanced','Generic'].includes(engineType))throw Object.assign(new Error('invalid_engine'),{code:'search_failed'});
   const response = await fetch('https://cloud-iqs.aliyuncs.com/search/unified', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getApiKey()}` },
@@ -82,7 +83,7 @@ export async function search(query, company = '', engineType = 'GlobalBasic', of
       chunks.push(Buffer.from(value));
     }
   } finally { reader.releaseLock(); }
-  return { ...compactResults(JSON.parse(Buffer.concat(chunks).toString('utf8')), company, {officialWebsite}), engineType };
+  return { ...compactResults(JSON.parse(Buffer.concat(chunks).toString('utf8')), company, {officialWebsite,researchText}), engineType };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

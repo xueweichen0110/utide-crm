@@ -1,0 +1,18 @@
+{
+  "version": "icp-shadow-20261116-r3-field-boundaries",
+  "routine_categories": ["quality_credentials", "production_capability", "product_modality", "ownership", "market_channels", "financial_risk", "project_stage", "procurement_constraints", "entity_relationships", "business_roles", "organizational_size"],
+  "field_definitions": {
+    "entity_relationships": "主体法定名、品牌/DBA、分支及官网关联；事实标明具体所属主体，近名不同公司不能合并。法定名拿不到保留未知。",
+    "business_roles": "制造、分销、分装、采购服务等角色可并存，逐项给原文；行业标签不同不构成主体冲突。role核心字段仍选证据最具体的主要职能，其他职能保存在信号中。",
+    "organizational_size": "员工区间、地点数量及来源时间独立保留；员工数不等于产能，未知不等于偏离。",
+    "quality_credentials": "分别标明注册、认证、检查、DMF、行业监管及其主体、设施/产品、地区、日期、状态；FEI不等于获批，检查不等于通过或违规，行业新闻不能证明企业资质。",
+    "production_capability": "分别记录API合成、粗肽/中间体、纯化、制剂、灌装、无菌/非无菌及具体设施；认证不替代能力证据，通用process development不自动证明API能力。",
+    "product_modality": "记录具体产品/分子及技术路线；同为GLP-1适应症不等于多肽路线，基因治疗不自动对应API采购。",
+    "ownership": "记录母子公司关系、资源所属主体及共享适用证据；集团能力不自动继承，集团隶属不等于统一采购。",
+    "market_channels": "会员、市场范围、海外办公室、分销网络与实际供应关系分开；会员不等于实际采购关系，覆盖市场不等于需求。",
+    "financial_risk": "记录风险事件、涉及主体与日期；普通诉讼等不直接当Utide能力缺口或硬门槛反证。",
+    "project_stage": "记录项目/药物名称、技术路线、阶段、事件日期与发布日期；同项目同时间同口径才比较矛盾，历史变化及机构标签不直接证明冲突。",
+    "procurement_constraints": "记录具体产品、采购路径、约束主体、适用地区及时间；缺采购联系人不是反证。"
+  },
+  "arbitration_categories": ["entity_conflict", "project_conflict", "procurement_conflict", "novel"]
+}

@@ -108,7 +108,7 @@ def queue_status():
 
 
 def consume_scopes(conn):
-    from app.intelligence.crm_sync import load_configs, RowSyncError
+    from app.intelligence.crm_sync import load_configs, RowSyncError, SYNC_TABLES
     from app.intelligence.scoped_writer import sync_scope_batch
     from app.intelligence.cli_reader import (check_cooldown, request_budget, validate_fields,
                                              CliReadError, _state_path)
@@ -142,6 +142,10 @@ def consume_scopes(conn):
         budget = max(3, int(os.getenv('CRM_SCOPE_MAX_CLI_REQUESTS', '16')))
         with request_budget(budget) as usage:
             for table in TABLES:
+                if table not in SYNC_TABLES:
+                    # 运行记录表只保留在 PostgreSQL，批次内直接记为完成，不产生 CRM 写入。
+                    data['done'][table] = sorted(set(data['ids'][table]))
+                    continue
                 config = configs[table]
                 load_registry(config)
                 if config.provider != 'cli':

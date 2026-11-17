@@ -53,7 +53,8 @@ class ResearchStore:
             job=cur.fetchone()
             if not job:raise HTTPException(404,'未找到本人名单调查任务')
             cur.execute('''SELECT ji.batch_item_id AS id,i.row_number,i.input->>'company_name' AS company_name,
-                i.input->>'website' AS website,ji.state,ji.evidence,ji.error
+                i.input->>'website' AS website,i.input->>'business_purpose' AS business_purpose,
+                i.input->'target_roles' AS target_roles,i.input->>'country' AS country,ji.state,ji.evidence,ji.error
                 FROM mail_research_job_items ji JOIN mail_batch_items i ON i.id=ji.batch_item_id
                 JOIN mail_batches b ON b.id=i.batch_id
                 WHERE ji.job_id=%s AND b.actor_userid=%s AND b.mailbox=%s ORDER BY i.row_number''',

@@ -10,8 +10,29 @@ function deployment(config) {
   return {origin:url.origin,keyPath:config.bridgeKeyPath};
 }
 
+const literal=value=>String(value).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+
+// Some runtime-initiated turns (attachment ingest, post-timeout continuation) carry the channel
+// session but no requester sender id. The session key is issued by the channel, never by the model,
+// so it may supply the same actor — only when its agent/account segments match the configured route.
+// When both are present they must agree; a mismatch is rejected rather than resolved.
+export function resolveActor(ctx,agentId,accountId){
+  if(!ctx||ctx.channel!=='wecom'||typeof agentId!=='string'||!agentId)
+    throw new Error('Trusted WeCom identity required');
+  const sessionKey=typeof ctx.sessionKey==='string'?ctx.sessionKey:'';
+  const sender=typeof ctx.actor==='string'?ctx.actor.trim():'';
+  const account=typeof accountId==='string'&&accountId?accountId:'default';
+  const pattern=new RegExp(`^agent:${literal(agentId)}:wecom:(?:(?:${literal(account)}):)?direct:(.+)$`,'i');
+  const matched=pattern.exec(sessionKey);
+  const fromSession=matched?matched[1]:'';
+  if(!sender&&!fromSession)throw new Error('Trusted WeCom identity required');
+  if(sender&&fromSession&&sender.toLowerCase()!==fromSession.toLowerCase())
+    throw new Error('Conflicting WeCom identity');
+  return {actor:sender||fromSession,source:sender?'sender':'session'};
+}
+
 export function resolveBridge(config,ctx) {
-  if (!config||!ctx||ctx.channel!=='wecom'||typeof ctx.actor!=='string'||!ctx.actor.trim()) {
+  if (!config||!ctx||ctx.channel!=='wecom') {
     throw new Error('Trusted WeCom identity required');
   }
   let selected,agentId,accountId=ctx.accountId;
@@ -39,9 +60,12 @@ export function resolveBridge(config,ctx) {
     if (accountId && accountId!=='default') throw new Error('Default account required');
     accountId='default';agentId='wecom-crm';selected=config;
   }
-  if (ctx.agentId!==agentId || ![
-    `agent:${agentId}:wecom:direct:${ctx.actor.toLowerCase()}`,
-    `agent:${agentId}:wecom:${accountId}:direct:${ctx.actor.toLowerCase()}`,
-  ].includes(ctx.sessionKey)) throw new Error('Agent or private session mismatch');
-  return {actor:ctx.actor,...deployment(selected)};
+  if (ctx.agentId!==agentId) throw new Error('Agent mismatch');
+  const {actor}=resolveActor(ctx,agentId,accountId);
+  // The private-session pattern is still enforced; it now also covers turns that only carry a session.
+  if (![
+    `agent:${agentId}:wecom:direct:${actor.toLowerCase()}`,
+    `agent:${agentId}:wecom:${accountId}:direct:${actor.toLowerCase()}`,
+  ].includes(ctx.sessionKey)) throw new Error('Private session mismatch');
+  return {actor,...deployment(selected)};
 }

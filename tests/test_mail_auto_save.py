@@ -71,6 +71,14 @@ class GrantVerificationTests(unittest.TestCase):
 
 
 class AutoSaveDraftTests(unittest.TestCase):
+    def test_saved_draft_keeps_trusted_turn_binding_without_changing_dedupe(self):
+        grant={'actor':'pilot-a','intent':'save','session':'s','task':'t','iat':1234}
+        bound=self.pilot.prepare_action(self.p,'a@example.test',dict(self.draft),grant=grant)
+        plain=self.pilot.prepare_action(self.p,'a@example.test',dict(self.draft))
+        self.assertEqual(bound['payload']['_mail_origin'],{'session':'s','task':'t','iat':1234})
+        self.assertEqual(bound['dedupe_hash'],plain['dedupe_hash'])
+        self.assertNotIn('_mail_origin',plain['payload'])
+
     def setUp(self):
         env = patch.dict('os.environ', {'UTIDE_MAIL_ACCOUNTS_JSON': CONFIG, 'UTIDE_MAIL_PILOT_USERS': 'pilot-a,pilot-b'})
         env.start(); self.addCleanup(env.stop)
@@ -87,6 +95,7 @@ class AutoSaveDraftTests(unittest.TestCase):
 
     def test_repeated_identical_save_does_not_create_a_second_draft(self):
         self.pilot.save_reviewed(self.p, dict(self.draft), grant={'intent': 'save'})
+        self.box.source=self.box.appended[0]
         again = self.pilot.save_reviewed(self.p, dict(self.draft), grant={'intent': 'save'})
         self.assertEqual(again['state'], 'draft_created')
         self.assertEqual(len(self.box.appended), 1)
@@ -179,7 +188,7 @@ class BatchAutoSaveTests(unittest.TestCase):
         self.assertEqual(self.box.appended, [])
         self.assertIn('Hello', result['message'])
 
-    def test_first_unknown_save_stops_group_without_cancelling_later_rows(self):
+    def test_unknown_save_is_isolated_and_other_rows_are_attempted_once(self):
         from tests.test_mail_batch_xlsx import workbook
         bid=self.service.upload(self.p,'two.xlsx',workbook([
             ['company','email'],['First','first@example.test'],['Second','second@example.test']]))['batch_id']
@@ -189,8 +198,8 @@ class BatchAutoSaveTests(unittest.TestCase):
             items=[dict(id=1,version=1),dict(id=2,version=1)]),grant={'intent':'save','task':'task:'+str(bid)})
         rows=self.store.batches[bid]['items']
         self.assertEqual(rows[0]['state'],'outcome_unknown')
-        self.assertEqual(rows[1]['state'],'suggested')
-        self.assertEqual(len(self.pilot.store.actions),1)
+        self.assertEqual(rows[1]['state'],'outcome_unknown')
+        self.assertEqual(len(self.pilot.store.actions),2)
 
     def test_other_batch_grant_cannot_save_current_attachment(self):
         with self.assertRaises(ValueError):

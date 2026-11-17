@@ -138,4 +138,26 @@ def summary(conn):
         data = {key: int(value) for key, value in dict(cur.fetchone()).items()}
     denom = data['sent_without_known_bounce']
     data['reply_rate'] = round(100 * data['replied'] / denom, 1) if denom else None
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute('''SELECT COALESCE(NULLIF(BTRIM(outreach_owner_userid), ''), '未分配') AS salesperson_userid,
+            COUNT(*) FILTER (WHERE email_send_count > 0) AS sent,
+            COUNT(*) FILTER (WHERE email_send_count > 0
+                AND email_delivery_status <> 'bounced') AS sent_without_known_bounce,
+            COUNT(*) FILTER (WHERE email_send_count > 0
+                AND email_reply_status IN ('human_reply','positive','negative')) AS replied,
+            SUM(email_send_count) AS attempts
+            FROM lead_screening_results
+            GROUP BY 1 ORDER BY sent_without_known_bounce DESC, salesperson_userid''')
+        per_salesperson = []
+        for row in cur.fetchall():
+            base = row['sent_without_known_bounce']
+            per_salesperson.append({
+                'salesperson_userid': row['salesperson_userid'],
+                'sent': row['sent'],
+                'sent_without_known_bounce': base,
+                'attempts': int(row['attempts'] or 0),
+                'replied': row['replied'],
+                'reply_rate': round(100 * row['replied'] / base, 1) if base else None,
+            })
+    data['per_salesperson'] = per_salesperson
     return data

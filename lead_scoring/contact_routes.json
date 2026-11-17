@@ -1,0 +1,55 @@
+{
+  "version": "public-contacts-20261116-r2-public-deep-research",
+  "eligible_grades": [
+    "S",
+    "A",
+    "B1"
+  ],
+  "limits": {
+    "iqs_calls": 4,
+    "page_reads": 6,
+    "model_calls": 3,
+    "output_tokens": 4000
+  },
+  "routes": {
+    "503a": {
+      "sources": [
+        "官网团队/联系页",
+        "州药房委员会PIC",
+        "NPPES机构登记",
+        "公开LinkedIn"
+      ],
+      "first_query": "{company} pharmacist owner PIC NPI",
+      "roles": "Owner / PIC / Purchasing"
+    },
+    "503b": {
+      "sources": [
+        "FDA注册名录及监管文件",
+        "官网团队/供应商页",
+        "公开LinkedIn"
+      ],
+      "first_query": "{company} site:fda.gov outsourcing facility contact",
+      "roles": "Quality / Operations / Supply Chain / Purchasing"
+    },
+    "default": {
+      "sources": [
+        "官网供应商入口/团队页",
+        "公开LinkedIn职能线索"
+      ],
+      "first_query": "{company} procurement sourcing supplier registration LinkedIn",
+      "roles": "Procurement / Purchasing / Sourcing / Category Manager / Supply Chain; then Quality / R&D / Operations; BD only for explicit technical partnerships"
+    }
+  },
+  "official_sources": {
+    "fda_503b": "https://www.fda.gov/drugs/human-drug-compounding/registered-outsourcing-facilities",
+    "fda_products": "https://www.fda.gov/drugs/human-drug-compounding/information-outsourcing-facilities",
+    "fda_recall_api": "https://open.fda.gov/apis/drug/enforcement/",
+    "nppes": "https://npiregistry.cms.hhs.gov/"
+  },
+  "unconfigured_services": [
+    "Apollo",
+    "Hunter",
+    "邮箱投递验证"
+  ],
+  "notes": "当前通过IQS定位官方记录和公开页面；非直接FDA/NPPES API适配。历史实测比例不作为永久禁用条件，注册/PIC联系人不等于采购人，旧公司排除口径不继承。"
+}

@@ -1,0 +1,3 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root /usr/bin/flock -n /run/lock/utide-crm-production-sync.lock /usr/bin/docker exec -i utide-mail-production-api-1 python - --expected-db utide_crm --apply < /root/utide-releases/utide-crm-four-sync-20261102-r1/run_crm_four_sync.py >> /root/utide-intel/logs/crm-production-sync.log 2>&1

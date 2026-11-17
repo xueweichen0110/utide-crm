@@ -28,13 +28,33 @@ test('trusted channel account selects separate origin, key and agent, preserving
   assert.deepEqual(resolveBridge(config,prod),{actor:'QiGang',origin:'http://production-api:8000',keyPath:'/production.key'});
   assert.equal(resolveBridge(config,{...prod,sessionKey:'agent:wecom-crm-production:wecom:production:direct:qigang'}).actor,'QiGang');
   for(const change of [{accountId:'unknown'},{accountId:undefined},{agentId:'wecom-crm'},
-    {channel:'webchat'},{actor:undefined},{sessionKey:'agent:wecom-crm-production:wecom:default:direct:qigang'},
+    {channel:'webchat'},{sessionKey:'agent:wecom-crm-production:wecom:default:direct:qigang'},
     {sessionKey:'agent:wecom-crm-production:wecom:group:qigang'},
     {sessionKey:'agent:wecom-crm-production:wecom:direct:other'}]) {
     assert.throws(()=>resolveBridge(config,{...prod,...change}));
   }
   assert.throws(()=>resolveBridge({...config,apiOrigin:'http://fallback:8000',bridgeKeyPath:'/fallback.key'},
     {...context,accountId:'unknown'}));
+});
+
+test('runtime turns without a sender id reuse the trusted channel session',()=>{
+  // Attachment ingest and post-timeout continuation turns carry the session but no requester sender.
+  for (const sessionKey of ['agent:wecom-crm-production:wecom:direct:qigang',
+    'agent:wecom-crm-production:wecom:production:direct:qigang']) {
+    const ctx={agentId:'wecom-crm-production',accountId:'production',channel:'wecom',
+      actor:undefined,sessionKey};
+    assert.deepEqual(resolveBridge(config,ctx),{actor:'qigang',origin:'http://production-api:8000',
+      keyPath:'/production.key'});
+  }
+  // A missing sender still never lets an untrusted agent, account or session through.
+  const anonymous={agentId:'wecom-crm-production',accountId:'production',channel:'wecom',
+    sessionKey:'agent:wecom-crm-production:wecom:direct:qigang'};
+  for (const change of [{accountId:'default'},{agentId:'main'},{channel:'webchat'},
+    {sessionKey:undefined},{sessionKey:'agent:wecom-crm-production:wecom:group:qigang'}]) {
+    assert.throws(()=>resolveBridge(config,{...anonymous,...change}));
+  }
+  // Sender and session must agree; neither silently wins.
+  assert.throws(()=>resolveBridge(config,{...anonymous,actor:'nep'}));
 });
 
 test('legacy default remains usable; nondefault never inherits legacy credentials',()=>{

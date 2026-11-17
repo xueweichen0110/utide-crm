@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPABILITIES, classifyEntry, handleWelcome, createAttachmentIntake } from '../runtime/entry.mjs';
 
+test('multiple files in one message keep their own ids and stay unexecuted',()=>{
+ const intake=createAttachmentIntake();const ctx={accountId:'test',actor:'A',sessionKey:'s'};
+ const result=intake({...ctx,mailBatch:{file_id:'f1',files:[{file_id:'f1',filename:'a.pdf'},{file_id:'f2',filename:'b.docx'}],
+   message:'已接收 2 个文件：《a.pdf》、《b.docx》。'}});
+ assert.match(result.reply,/a\.pdf/);assert.match(result.reply,/b\.docx/);
+ assert.match(result.reply,/尚未生成、保存或发送邮件/);
+ const next=intake({...ctx,text:'这两个都作为附件，按名单准备邮件'});
+ assert.match(next.text,/f1/);assert.match(next.text,/f2/);
+});
+
 test('ambiguous workbook reference without a trusted upload asks instead of using history',()=>{
  const intake=createAttachmentIntake();const ctx={accountId:'test',actor:'A',sessionKey:'s'};
  assert.match(intake({...ctx,text:'只调查本次名单中的公司'}).reply,/引用|上传/);

@@ -19,6 +19,8 @@ from app.wecom_client import (
 
 LOG = logging.getLogger(__name__)
 TABLES = {'lead_signals': 'market_intelligence_code', 'intelligence_runs': 'run_code'}
+# 只向 CRM 同步市场情报主表；运行记录表留在 PostgreSQL，避免额外写表。
+SYNC_TABLES = ('lead_signals',)
 HUMAN_FIELDS = {'customer_fit_score', 'is_new', 'is_reviewed', 'is_customer_candidate'}
 
 
@@ -56,6 +58,8 @@ def load_configs():
         ('lead_signals', LEAD_SIGNAL_FIELD_MAP, LEAD_SIGNAL_FIELD_TYPES),
         ('intelligence_runs', INTELLIGENCE_RUN_FIELD_MAP, INTELLIGENCE_RUN_FIELD_TYPES),
     ):
+        if table not in SYNC_TABLES:
+            continue
         prefix = 'WECOM_' + table.upper()
         fields = {key: value for key, value in source_map.items() if key not in HUMAN_FIELDS}
         types = dict(types)

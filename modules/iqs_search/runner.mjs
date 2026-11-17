@@ -6,7 +6,8 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {search} from './search.mjs';
 import {fetchPage} from './fetch.mjs';
-import {budgetedSearch,budgetedFetch} from './budget.mjs';
+import {budgetedSearch,budgetedFetch,budgetedRender,qualityLimits} from './budget.mjs';
+import {renderWithBrowserless} from './browserless.mjs';
 import {actorDirectory,scopeKey} from './task-scope.mjs';
 import {mergeEvidence} from './evidence.mjs';
 
@@ -48,6 +49,37 @@ export async function runResearch(input,{searchFn=search,fetchFn=fetchPage}={}) 
     return {success:false,error:'invalid_scope'};
   const directory=actorDirectory(input.directory,scope);
   const companyName=String(input.company_name||scope.company).trim().slice(0,255);
+  if(operation==='quality_search'){
+    const result=await budgetedSearch({directory,scope,query,cacheVersion:'quality-v1',limits:qualityLimits(),
+      run:(q,attempt)=>searchFn(q,companyName,attempt===1?'GlobalBasic':'GlobalAdvanced',input.website||'',true)});
+    const documents=(result.data?.web||[]).map(x=>({url:x.url,title:x.title||'',text:x.research_text||x.description||'',links:[]}));
+    return {success:Boolean(result.success),error:result.error,used:result.used,limit:result.limit,reused:result.reused,documents};
+  }
+  if(operation==='quality_fetch'){
+    const allowed=new Set();const provided=officialUrl(input.website);if(provided)allowed.add(provided);
+    for(const kind of ['search','fetch']){
+      const digest=createHash('sha256').update(kind+'\n'+scopeKey(scope)).digest('hex');
+      let state;try{state=JSON.parse(await fs.readFile(path.join(directory,digest+'.json'),'utf8'));}
+      catch(e){if(e.code==='ENOENT')continue;throw e;}
+      for(const [key,value] of Object.entries(state.entries||{})){
+        if(!key.startsWith('quality-v1\n')||!value.success)continue;
+        for(const item of value.data?.web||[])if(item.url)allowed.add(item.url);
+        if(value.url)allowed.add(value.url);
+        for(const link of value.links||[])if(link.url)allowed.add(link.url);
+      }
+    }
+    if(!allowed.has(url))return {success:false,error:'url_not_from_current_research',documents:[]};
+    const limits=qualityLimits();
+    const result=await budgetedFetch({directory,scope,url,cacheVersion:'quality-v1',limits,
+      run:target=>fetchFn(target,{researchMode:true,render:async page=>{
+        const rendered=await budgetedRender({directory,scope,url:page,limits,run:renderWithBrowserless});
+        if(!rendered.success)throw Error('render_unavailable');
+        return rendered;
+      }})});
+    return {success:Boolean(result.success),error:result.error,used:result.used,limit:result.limit,reused:result.reused,
+      render_status:result.render_status,
+      documents:result.success?[{url:result.url||url,title:result.title||'',text:result.research_text||'',links:result.links||[]}]:[]};
+  }
   if(operation==='summary')return {success:true,evidence:await storedEvidence(directory,scope,companyName,input.website)};
   if(operation==='search')return budgetedSearch({directory,scope,query,
     run:(q,attempt)=>searchFn(q,companyName,attempt===1?'GlobalBasic':'GlobalAdvanced',input.website||'')});

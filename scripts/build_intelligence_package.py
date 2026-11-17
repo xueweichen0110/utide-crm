@@ -9,7 +9,7 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = 'utide-market-intelligence-20261017-cli'
+RELEASE = 'utide-market-intelligence-20261107-cli'
 
 
 def release_files():
@@ -40,25 +40,18 @@ def release_files():
         files[rel] = (ROOT / rel).read_bytes()
     for rel in ('scripts/register_intelligence_history.py', 'tests/test_intelligence_history_registry.py'):
         files[rel] = (ROOT / rel).read_bytes()
-    files['UPDATE-HISTORY.md'] = (ROOT / 'docs/market-intelligence-history-update.md').read_bytes()
     files['tests/test_intelligence_scoped_sync.py'] = (ROOT / 'tests/test_intelligence_scoped_sync.py').read_bytes()
-    files['UPDATE-SCOPED.md'] = (ROOT / 'docs/market-intelligence-scoped-update.md').read_bytes()
-    files['UPDATE-RATE-LIMIT.md'] = (ROOT / 'docs/market-intelligence-rate-update.md').read_bytes()
     for rel in ('app/__init__.py', 'app/mappings/__init__.py', 'scripts/__init__.py'):
         # Do not bring main-project import side effects into the release.
         files[rel] = b''
-    # Evaluate only the two mapping modules, not the general eight-table sync engine.
+    # Evaluate only the market-intelligence mapping, not the general sync engine.
     from app.mappings.lead_signals import LEAD_SIGNAL_FIELD_MAP, LEAD_SIGNAL_FIELD_TYPES
-    from app.mappings.intelligence_runs import INTELLIGENCE_RUN_FIELD_MAP, INTELLIGENCE_RUN_FIELD_TYPES
     excluded = {'customer_fit_score', 'is_new', 'is_reviewed', 'is_customer_candidate'}
     mapping = {
         'lead_signals': {c: {'id': field if c != 'market_intelligence_code' else 'f3TNvT',
                              'type': LEAD_SIGNAL_FIELD_TYPES[c]}
                          for c, field in LEAD_SIGNAL_FIELD_MAP.items() if c not in excluded},
-        'intelligence_runs': {c: {'id': field, 'type': INTELLIGENCE_RUN_FIELD_TYPES[c]}
-                              for c, field in INTELLIGENCE_RUN_FIELD_MAP.items()},
     }
-    mapping['intelligence_runs']['run_code'] = {'id': 'fLsFcA', 'type': 'text'}
     titles = {
         'lead_signals': {
             'market_intelligence_code': '统一市场情报ID', 'product_name': '产品', 'company_name': '公司或机构',
@@ -66,11 +59,6 @@ def release_files():
             'signal_type': '信号类型', 'source_record_id': '原始记录ID', 'study_status': 'Trial Status',
             'product_is_intervention': '产品是否为试验干预物', 'trial_has_us_location': '试验是否有美国地点',
             'lead_score': '信号分数', 'priority_level': '优先级', 'evidence': '证据', 'source_url': '来源链接'},
-        'intelligence_runs': {
-            'product_name': '产品', 'source_name': '数据源', 'run_started_at': '开始时间',
-            'run_finished_at': '完成时间', 'records_found': '找到记录数', 'records_inserted': '新增记录数',
-            'records_updated': '更新记录数', 'records_unchanged': '未变化记录数', 'run_status': '运行状态',
-            'error_message': '错误信息', 'run_code': '运行编号'},
     }
     for table, fields in mapping.items():
         for column, item in fields.items():

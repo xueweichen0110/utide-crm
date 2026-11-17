@@ -171,6 +171,10 @@ class SyncTests(unittest.TestCase):
         from app.intelligence.crm_sync import TABLES
         self.assertEqual(set(TABLES), {'lead_signals', 'intelligence_runs'})
 
+    def test_only_market_intelligence_is_synced(self):
+        from app.intelligence.crm_sync import SYNC_TABLES
+        self.assertEqual(SYNC_TABLES, ('lead_signals',))
+
     def test_encode_false_zero_and_timestamp(self):
         from app.intelligence.crm_sync import build_values
         values = build_values({'b': False, 'n': 0, 'd': datetime(2026, 1, 1, tzinfo=timezone.utc)},
@@ -198,6 +202,16 @@ class SyncTests(unittest.TestCase):
             scheduler = build_scheduler(mode)
             self.assertEqual(len(scheduler.get_jobs()), 1)
             self.assertEqual(scheduler.get_jobs()[0].max_instances, 1)
+
+    def test_collector_defaults_to_nine(self):
+        from app.intelligence.runtime import build_scheduler
+        original = os.environ.pop('MARKET_INTELLIGENCE_HOURS', None)
+        try:
+            scheduler = build_scheduler('collector')
+            self.assertIn("hour='9'", str(scheduler.get_jobs()[0].trigger))
+        finally:
+            if original is not None:
+                os.environ['MARKET_INTELLIGENCE_HOURS'] = original
 
 
 if __name__ == '__main__':

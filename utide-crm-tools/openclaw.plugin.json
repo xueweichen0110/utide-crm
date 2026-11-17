@@ -2,7 +2,7 @@
   "id": "utide-crm-tools",
   "name": "Utide CRM Tools",
   "description": "Identity-bound CRM and mailbox tools with backend authorization.",
-  "version": "0.1.9",
+  "version": "0.1.17",
   "configSchema": {
     "type": "object",
     "properties": {
@@ -57,15 +57,26 @@
   },
   "contracts": {
     "tools": [
+      "utide_read_file",
       "utide_search_customers",
       "utide_search_contacts",
       "utide_search_ai_customers",
       "utide_sales_intake",
       "utide_agent_command",
-      "utide_search_intelligence"
+      "utide_search_intelligence",
+      "utide_crm_intake_preview",
+      "utide_crm_intake_confirm",
+      "utide_crm_batch_preview",
+      "utide_crm_batch_action"
     ]
   },
   "toolMetadata": {
+    "utide_read_file": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
     "utide_search_customers": {
       "profiles": [
         "coding",
@@ -97,6 +108,30 @@
       ]
     },
     "utide_search_intelligence": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_intake_preview": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_intake_confirm": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_batch_preview": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_batch_action": {
       "profiles": [
         "coding",
         "full"

@@ -12,6 +12,81 @@ from app.access_control import audit
 from app.leads.service import name_key
 
 
+class IntakeConflictError(ValueError):
+    """Safe, actionable conflict reason; no mailbox contents or private IDs."""
+    def __init__(self,code,message):
+        self.code=code
+        super().__init__(message)
+
+
+def duplicate_notice(row):
+    result = dict(message='该公司已存在。')
+    owner_name = (row.get('owner_name') or '').strip()
+    if row.get('owner') or owner_name:
+        result['owner'] = owner_name or '负责人姓名未配置'
+        return result
+    result['owner'] = '未分配负责人'
+    result['followup'] = ('已记录收到来信，回复性质待核对' if row.get('has_inbound') else
+                          '已记录触达，暂未记录回复' if row.get('has_outbound') else
+                          '尚未记录邮件触达；其他跟进状态未知')
+    return result
+
+
+def exact_duplicate_notices(cur, data):
+    # A narrow registration-only disclosure, not a cross-owner detail/search API.
+    cur.execute("""WITH matches AS (
+        SELECT 'customer' AS kind,c.id,c.salesperson_userid AS owner,c.salesperson_name AS stored_name
+        FROM customers c WHERE LOWER(REGEXP_REPLACE(BTRIM(c.customer_name),'\\s+',' ','g'))=%s
+        UNION ALL
+        SELECT 'business_lead',l.id,l.salesperson_userid,'' FROM leads l
+        WHERE l.name_key=%s AND l.status<>'converted'
+    ) SELECT m.owner,
+        COALESCE(NULLIF(BTRIM(m.stored_name),''),
+          (SELECT NULLIF(BTRIM(u.display_name),'') FROM agent_users u
+           WHERE u.crm_salesperson_userid=m.owner ORDER BY u.wecom_userid LIMIT 1),'') AS owner_name,
+        CASE WHEN NULLIF(BTRIM(m.owner),'') IS NULL AND NULLIF(BTRIM(m.stored_name),'') IS NULL THEN
+          EXISTS(SELECT 1 FROM customer_email_interactions e WHERE
+            ((m.kind='customer' AND e.customer_id=m.id) OR (m.kind='business_lead' AND e.business_lead_id=m.id)) AND e.direction='outbound') ELSE FALSE END AS has_outbound,
+        CASE WHEN NULLIF(BTRIM(m.owner),'') IS NULL AND NULLIF(BTRIM(m.stored_name),'') IS NULL THEN
+          EXISTS(SELECT 1 FROM customer_email_interactions e WHERE
+            ((m.kind='customer' AND e.customer_id=m.id) OR (m.kind='business_lead' AND e.business_lead_id=m.id)) AND e.direction='inbound') ELSE FALSE END AS has_inbound
+        FROM matches m ORDER BY m.kind,m.id LIMIT 51""", (data['name_key'],data['name_key']))
+    rows=cur.fetchall()
+    notices=[]
+    for row in rows[:50]:
+        notice=duplicate_notice(row)
+        if notice not in notices: notices.append(notice)
+    return dict(items=notices, truncated=len(rows)>50)
+
+
+def fuzzy_candidates(cur, data, excluded_customer_ids=(),excluded_lead_ids=(),customer_only=False):
+    # pg_trgm uses an indexable deterministic shortlist; no model or full-table Python scan.
+    cur.execute("SET LOCAL pg_trgm.similarity_threshold = 0.3")
+    if customer_only:
+        cur.execute("""SELECT 'customer' AS kind,id,customer_name AS name,
+            similarity(LOWER(customer_name),%s) AS score FROM customers
+            WHERE LOWER(customer_name) %% %s AND NOT (id = ANY(%s::bigint[]))
+            ORDER BY score DESC,id LIMIT 11""",(data['name_key'],data['name_key'],list(excluded_customer_ids)))
+    else:
+        cur.execute("""SELECT kind,id,name,score FROM (
+        SELECT 'customer' AS kind,id,customer_name AS name,
+          similarity(LOWER(customer_name),%s) AS score FROM customers
+          WHERE LOWER(customer_name) %% %s AND NOT (id = ANY(%s::bigint[]))
+        UNION ALL
+        SELECT 'business_lead',id,company_name,similarity(name_key,%s)
+          FROM leads WHERE name_key %% %s AND status<>'converted' AND NOT (id = ANY(%s::bigint[]))
+        ) candidates ORDER BY score DESC,kind,id LIMIT 11""", (data['name_key'],data['name_key'],list(excluded_customer_ids),data['name_key'],data['name_key'],list(excluded_lead_ids)))
+    rows=cur.fetchall()
+    private={}
+    public=[]
+    for row in rows[:10]:
+        if name_key(row['name'])==data['name_key']: continue
+        ref=secrets.token_urlsafe(18)
+        private[ref]=dict(kind=row['kind'],id=row['id'],name=row['name'])
+        public.append(dict(candidate_ref=ref,company_name=row['name'],similarity_score=row['score'],match='疑似同一公司，请人工核对'))
+    return private,dict(items=public,truncated=len(rows)>10)
+
+
 def registration_lock(cur):
     # ponytail: one short registration lock; shard only after measured contention.
     cur.execute("SELECT pg_advisory_xact_lock(hashtext('utide:crm-registration'))")
@@ -20,7 +95,7 @@ def registration_lock(cur):
 def decide(p,data,matches):
     targets=set()
     for m in matches:
-        if m.get('blocked') or m.get('owner')!=p.salesperson_id or name_key(m['name'])!=data['name_key']:
+        if m.get('blocked') or (m.get('owner')!=p.salesperson_id and not p.all('crm','write')) or name_key(m['name'])!=data['name_key']:
             return dict(stage='needs_review')
         targets.add((m['kind'],m['id']))
     if len(targets)>1:
@@ -64,7 +139,7 @@ def own_lead(cur,p,target_id,lock=False):
     return dict(row)
 
 
-def find_matches(cur,p,data):
+def find_matches(cur,p,data,diagnostics=None):
     key,email=data['name_key'],data.get('email') or '__no_email__'
     host=data.get('website_host') or '__no_host__'
     host=host.removeprefix('www.')
@@ -102,7 +177,7 @@ def find_matches(cur,p,data):
     matches.extend(dict(r,kind='customer') for r in cur.fetchall())
     cur.execute('''SELECT id,company_name,contact_email,outreach_owner_userid,do_not_contact
         FROM lead_screening_results WHERE LOWER(REGEXP_REPLACE(BTRIM(company_name),'\\s+',' ','g')) LIKE %s
-        OR LOWER(BTRIM(contact_email))=%s LIMIT 51''',(like,email))
+        OR LOWER(BTRIM(contact_email))=%s LIMIT 51''',('% '+like.removeprefix('%').removesuffix('%')+' %',email))
     sources=[]
     for row in cur.fetchall():
         if row['do_not_contact']: return None,[]
@@ -110,7 +185,10 @@ def find_matches(cur,p,data):
         allowed=(row['outreach_owner_userid']==p.userid and not row['do_not_contact']
                  and name_key(row['company_name'])==key and (row['contact_email'] or '').strip().lower()==email
                  and (('ai_crm','read_own') in p.permissions or p.all('ai_crm','read')))
-        if not allowed: return None,[]
+        if not allowed:
+            if diagnostics is not None:
+                diagnostics.update(code='screening_review_required',message='公司名或联系人邮箱命中筛选线索，请CRM管理员在筛选线索中核对主体和归属。')
+            return None,[]
         sources.append(row['id'])
     cur.execute('''SELECT id,crm_customer_id FROM customer_candidates WHERE
         LOWER(REGEXP_REPLACE(BTRIM(customer_name),'\\s+',' ','g')) LIKE %s LIMIT 51''',(like,))
@@ -118,6 +196,8 @@ def find_matches(cur,p,data):
         if any(m.get('candidate_id')==row['id'] or (row['crm_customer_id'] and m['kind']=='customer' and m['id']==row['crm_customer_id']) for m in matches):
             continue
         # Candidates have no trustworthy sales owner: require explicit reconciliation.
+        if diagnostics is not None:
+            diagnostics.update(code='candidate_review_required',message='公司名命中尚未确认关联的客户候选，请CRM管理员按公司名在候选池核对。')
         return None,[]
     if len(matches)>50 or len(sources)>1: return None,[]
     # Only minimal conflict evidence, never another mailbox's subject or body.
@@ -127,13 +207,23 @@ def find_matches(cur,p,data):
     history=cur.fetchall()
     identities={(m['kind'],m['id']) for m in matches}
     identities.update(('lead',i) for i in sources)
+    def history_block(code,message):
+        if diagnostics is not None:diagnostics.update(code=code,message=message)
+        return None,[]
     for row in history:
         kind,target=message_identity(row)
         if kind:
             kind,target=canonical(cur,kind,target)
-        if row['actor_userid']!=p.userid or not kind or (kind,target) not in identities:
-            return None,[]
-    if len(history)>50: return None,[]
+        if not kind:
+            if diagnostics is not None:diagnostics['history_note']='该邮箱有尚未关联客户或线索的历史邮件。历史往来可供跟进参考。'
+            continue
+        # Mail actor and CRM owner are distinct identity domains. Honor CRM
+        # cross-owner grants; never infer admin authority from account names.
+        if row['actor_userid']!=p.userid and not p.all('crm','write'):
+            return history_block('history_owner_conflict','联系人邮箱出现在其他人员的历史邮件中，触发跨人员录入限制。请CRM管理员按邮箱核对往来和归属。')
+        if (kind,target) not in identities:
+            return history_block('history_target_conflict','历史邮件已关联其他客户或线索；请核对已有对象并使用原客户编号，或先完成线索转客户。')
+    if len(history)>50:return history_block('history_limit','该邮箱匹配的历史关联记录过多，请CRM管理员先核对关联范围。')
     return matches,sources
 
 
@@ -143,19 +233,47 @@ def message_identity(row):
     return None,None
 
 
-def guard_customer_intake(cur,p,company,email=''):
+def guard_customer_creation(cur,p,company,email='',diagnostics=None):
+    """Global customer-only identity check under the shared registration lock."""
+    registration_lock(cur)
+    with cur.connection.cursor(row_factory=dict_row) as reader:
+        reader.execute('''SELECT DISTINCT c.id,c.customer_name,c.salesperson_userid
+            FROM customers c LEFT JOIN contacts t ON t.customer_id=c.id
+            WHERE LOWER(REGEXP_REPLACE(BTRIM(c.customer_name),'\\s+',' ','g'))=%s
+            OR (%s<>'' AND LOWER(BTRIM(t.email))=%s) LIMIT 2''',
+            (name_key(company),(email or '').strip().lower(),(email or '').strip().lower()))
+        rows=reader.fetchall()
+    if not rows:return None
+    if len(rows)==1 and name_key(rows[0]['customer_name'])==name_key(company):
+        if rows[0]['salesperson_userid']==p.salesperson_id or p.all('crm','write'):
+            return rows[0]['id']
+    raise IntakeConflictError('existing_customer','客户表已有匹配记录，请核实已有客户；也可明确选择将本次资料保存为本人线索。')
+
+
+def guard_customer_intake(cur,p,company,email='',diagnostics=None):
     registration_lock(cur)
     data=dict(name_key=name_key(company),email=(email or '').strip().lower())
+    diagnostics={} if diagnostics is None else diagnostics
     with cur.connection.cursor(row_factory=dict_row) as reader:
-        matches,sources=find_matches(reader,p,data)
+        matches,sources=find_matches(reader,p,data,diagnostics=diagnostics)
     outcome=decide(p,data,matches) if matches is not None else dict(stage='needs_review')
     # Existing intake explicitly addresses a uniquely owned customer by name.
-    if (not email and matches and all(m['kind']=='customer' and m.get('owner')==p.salesperson_id
+    if (not email and matches and all(m['kind']=='customer' and (m.get('owner')==p.salesperson_id or p.all('crm','write'))
             and name_key(m['name'])==data['name_key'] and not m.get('blocked') for m in matches)
             and len({m['id'] for m in matches})==1):
         outcome=dict(stage='customer_ready',target_id=matches[0]['id'])
     if sources or outcome['stage'] not in ('new','customer_ready'):
-        raise ValueError('存在需核对的线索或联系记录，请先完成线索转客户。')
+        if diagnostics.get('message'):raise IntakeConflictError(diagnostics['code'],diagnostics['message'])
+        if sources:raise IntakeConflictError('lead_conversion_required','已匹配筛选线索，请先核对并完成线索转客户，再按客户编号补录。')
+        if matches is None:raise IntakeConflictError('reconciliation_required','已匹配待核对的线索或客户候选，请CRM管理员核对关联，不要重复新建。')
+        if any(m.get('blocked') for m in matches):raise IntakeConflictError('do_not_contact','匹配对象已关闭或禁止触达，请先由管理员核对状态；本次未录入。')
+        if any(m.get('owner')!=p.salesperson_id for m in matches) and not p.all('crm','write'):
+            raise IntakeConflictError('customer_owner_conflict','匹配客户或线索属于其他销售，当前账号无权写入；请原负责人或CRM管理员处理。')
+        if len({(m['kind'],m['id']) for m in matches})>1:
+            raise IntakeConflictError('ambiguous_target','匹配到多个客户或线索，请先选择唯一对象，已有客户请用客户编号补录。')
+        if any(m['kind']=='business_lead' and name_key(m['name'])==data['name_key'] for m in matches):
+            raise IntakeConflictError('lead_conversion_required','该公司已有销售线索，请在原线索补充资料；转为客户需先完成线索转客户，不要重新新建客户。')
+        raise IntakeConflictError('identity_conflict','公司名与邮箱匹配的客户或线索不一致，请核对公司主体及已有对象后重新预览。')
     return outcome.get('target_id')
 
 
@@ -167,27 +285,73 @@ class LeadStore:
                 ORDER BY id DESC LIMIT 20''',(p.salesperson_id,'%'+q+'%'))
             return [dict(r) for r in cur.fetchall()]
 
+    def propose_registration(self,p,data,digest):
+        with get_connection() as conn,conn.cursor(row_factory=dict_row) as cur:
+            notices=exact_duplicate_notices(cur,data)
+            candidates,public=fuzzy_candidates(cur,data)
+            payload={**data,"duplicate_candidates":candidates}
+            notices["fuzzy_candidates"]=public
+            cur.execute("""INSERT INTO crm_lead_registration_previews(token_hash,actor_userid,salesperson_userid,payload,expires_at)
+                VALUES(%s,%s,%s,%s,%s)""", (digest,p.userid,p.salesperson_id,Jsonb(payload),datetime.now(timezone.utc)+timedelta(minutes=10)))
+            return notices
+
+    def confirm_duplicate(self,p,digest,ref):
+        with get_connection() as conn,conn.cursor(row_factory=dict_row) as cur:
+            cur.execute('SELECT * FROM crm_lead_registration_previews WHERE token_hash=%s AND actor_userid=%s',(digest,p.userid))
+            preview=cur.fetchone()
+            if not preview: raise HTTPException(404,'未找到本人预览')
+            if preview['salesperson_userid']!=p.salesperson_id: raise HTTPException(403,'销售归属已变化')
+            if preview['expires_at']<=datetime.now(timezone.utc): raise ValueError('预览已过期，请重新查重')
+            candidate=preview['payload'].get('duplicate_candidates',{}).get(ref)
+            if not candidate: raise HTTPException(404,'候选不属于本次预览')
+            if candidate['kind']=='customer':
+                cur.execute('SELECT customer_name AS name FROM customers WHERE id=%s',(candidate['id'],))
+            else:
+                cur.execute("SELECT company_name AS name FROM leads WHERE id=%s AND status<>'converted'",(candidate['id'],))
+            current=cur.fetchone()
+            if not current or name_key(current['name'])!=name_key(candidate['name']):
+                raise ValueError('候选已变化，请重新查重')
+            notices=exact_duplicate_notices(cur,dict(name_key=name_key(current['name'])))
+            audit(p.userid,'crm','duplicate_owner_notice','success',secrets.token_hex(16),conn)
+            return notices
+
+    def confirm_registration(self,p,digest):
+        with get_connection() as conn,conn.cursor(row_factory=dict_row) as cur:
+            cur.execute('SELECT * FROM crm_lead_registration_previews WHERE token_hash=%s AND actor_userid=%s FOR UPDATE',(digest,p.userid))
+            row=cur.fetchone()
+            if not row: raise HTTPException(404,'未找到本人录入确认')
+            if row['salesperson_userid']!=p.salesperson_id: raise HTTPException(403,'销售归属已变化，请重新预览')
+            if row['result'] is not None: return row['result']
+            if row['expires_at']<=datetime.now(timezone.utc): raise ValueError('录入预览已过期')
+            result=self._ensure(cur,conn,p,row['payload'])
+            cur.execute('UPDATE crm_lead_registration_previews SET result=%s WHERE token_hash=%s',(Jsonb(result),digest))
+            return result
+
     def ensure(self,p,data):
         with get_connection() as conn,conn.cursor(row_factory=dict_row) as cur:
-            registration_lock(cur)
-            matches,sources=find_matches(cur,p,data)
-            if matches is None: return dict(stage='needs_review')
-            result=decide(p,data,matches)
-            if result['stage']=='needs_review': return result
-            if result['stage']=='customer_ready':
-                cur.execute('SELECT 1 FROM contacts WHERE customer_id=%s AND LOWER(BTRIM(email))=%s',
-                            (result['target_id'],data['email']))
-                return result if cur.fetchone() else dict(stage='needs_review')
-            if result['stage']=='new':
-                cur.execute('''INSERT INTO leads(company_name,name_key,website,website_host,source,salesperson_userid,created_by,screening_id)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',
-                    (data['company_name'],data['name_key'],data['website'],data['website_host'],data['source'],p.salesperson_id,p.userid,sources[0] if sources else None))
-                target_id=cur.fetchone()['id']
-            else: target_id=result['target_id']
+            return self._ensure(cur,conn,p,data)
+
+    def _ensure(self,cur,conn,p,data):
+        registration_lock(cur)
+        matches,sources=find_matches(cur,p,data)
+        if matches is None: return dict(stage='needs_review')
+        result=decide(p,data,matches)
+        if result['stage']=='needs_review': return result
+        if result['stage']=='customer_ready':
+            cur.execute('SELECT 1 FROM contacts WHERE customer_id=%s AND LOWER(BTRIM(email))=%s',
+                        (result['target_id'],data['email']))
+            return result if cur.fetchone() else dict(stage='needs_review')
+        if result['stage']=='new':
+            cur.execute('''INSERT INTO leads(company_name,name_key,website,website_host,source,salesperson_userid,created_by,screening_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',
+                (data['company_name'],data['name_key'],data['website'],data['website_host'],data['source'],p.salesperson_id,p.userid,sources[0] if sources else None))
+            target_id=cur.fetchone()['id']
+        else: target_id=result['target_id']
+        if data['email']:
             cur.execute('''INSERT INTO lead_contacts(lead_id,contact_name,email,source) VALUES(%s,%s,%s,%s)
-                ON CONFLICT(lead_id,email) DO NOTHING''',(target_id,data['contact_name'],data['email'],data['source']))
-            audit(p.userid,'crm','lead_ensure','success',secrets.token_hex(16),conn)
-            return dict(stage='lead_ready',target_kind='business_lead',target_id=target_id)
+            ON CONFLICT(lead_id,email) DO NOTHING''',(target_id,data['contact_name'],data['email'],data['source']))
+        audit(p.userid,'crm','lead_ensure','success',secrets.token_hex(16),conn)
+        return dict(stage='lead_ready',target_kind='business_lead',target_id=target_id)
 
     def _snapshot(self,cur,p,lead_id):
         row=own_lead(cur,p,lead_id,lock=True)

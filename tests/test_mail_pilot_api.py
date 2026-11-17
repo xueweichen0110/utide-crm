@@ -24,7 +24,11 @@ class MailPilotApiTests(unittest.TestCase):
 
     def setUp(self):
         self.p = Principal('pilot-a', 'crm-a', 'A', frozenset())
-        self.auth = patch('app.api.acl.authenticate', return_value=self.p)
+        def authenticate(request):
+            # The real middleware records the verified transport actor here.
+            request.state.audit_actor = 'pilot-a'
+            return self.p
+        self.auth = patch('app.api.acl.authenticate', side_effect=authenticate)
         self.audit = patch('app.api.acl.audit')
         self.business_audit = patch.object(api.local_agent.repository, 'audit')
         self.pilot = patch('app.mail.pilot.PilotService')
@@ -44,10 +48,11 @@ class MailPilotApiTests(unittest.TestCase):
         self.service.handle.assert_called_once_with(self.p, {'action':'read','message_id':10})
 
     def test_live_draft_read_keeps_the_verified_grant_and_remains_a_read(self):
-        with patch('app.mail.auto_save.verify_save_grant',return_value={'intent':'save','session':'s','jti':'turn'}):
+        with patch('app.mail.auto_save.verify_save_grant',return_value={'intent':'save','session':'s','jti':'turn','actor':'pilot-a'}):
             response=self.client.post('/api/agent/chat',json={'mail_action':{'action':'draft_read','edit_id':'draft'}})
         self.assertEqual(response.status_code,200)
-        self.service.handle.assert_called_once_with(self.p,{'action':'draft_read','edit_id':'draft'},grant={'intent':'save','session':'s','jti':'turn'})
+        self.service.handle.assert_called_once_with(self.p,{'action':'draft_read','edit_id':'draft'},
+            grant={'intent':'save','session':'s','jti':'turn','actor':'pilot-a','transport_actor':'pilot-a'})
         self.service.save_reviewed.assert_not_called()
 
     def test_identity_claim_is_rejected_before_mail_service(self):
@@ -71,7 +76,7 @@ class MailPilotApiTests(unittest.TestCase):
     def test_confirmation_uses_transport_principal(self):
         response = self.client.post('/api/agent/chat', json={'confirmation_token':'mp.synthetic'})
         self.assertEqual(response.json()['state'], 'draft_created')
-        self.service.confirm.assert_called_once_with(self.p, 'mp.synthetic')
+        self.service.confirm.assert_called_once_with(self.p, 'mp.synthetic', identity_verified=True)
 
     def test_binding_command_points_to_admin_terminal_binding_and_issues_no_web_link(self):
         # Web binding is retired: binding happens in the admin terminal with the app password only.

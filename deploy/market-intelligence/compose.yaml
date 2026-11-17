@@ -42,7 +42,6 @@ services:
       WECOM_CORP_ID: ''
       WECOM_SMARTSHEET_CORP_SECRET: ''
       WECOM_LEAD_SIGNALS_WEBHOOK_URL: ''
-      WECOM_INTELLIGENCE_RUNS_WEBHOOK_URL: ''
   crm-sync:
     <<: *worker
     command: [python, -m, app.intelligence.runtime, sync]

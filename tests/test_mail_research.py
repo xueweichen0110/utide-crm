@@ -52,26 +52,44 @@ class ResearchScopeTests(unittest.TestCase):
         self.assertEqual(compose_company_query('EcoPharmPlus','official website'),'EcoPharmPlus official website')
 
     def test_batch_start_is_owner_scoped_idempotent_and_resumable(self):
-        store=MagicMock()
-        store.start_or_get.return_value=({'id':'job-a','state':'running'},False)
-        scheduled=[]
-        result=handle_research(self.p,{'action':'batch_start','batch_id':BID},self.service,store,
-            lambda *args:scheduled.append(args))
-        self.service.authorize.assert_called_once_with(self.p,False)
-        self.service.store.get.assert_called_once_with('actor-a','own@example.test',BID)
-        self.assertEqual(result['job_id'],'job-a')
-        self.assertEqual(len(scheduled),1)
-        store.start_or_get.assert_called_once()
+        with patch('app.company_research.handle_company_research',return_value={'job_id':'job-a'}) as unified:
+            result=handle_research(self.p,{'action':'batch_start','batch_id':BID},self.service)
+            self.assertEqual(result['job_id'],'job-a')
+            self.assertEqual(unified.call_args.args[1],{'action':'company_start','batch_id':BID})
+            self.assertIs(unified.call_args.kwargs['batch_service'],self.service)
 
     def test_batch_status_is_paginated_and_does_not_start_a_job(self):
         store=MagicMock()
         store.get.return_value={'id':'job-a','batch_id':BID,'state':'running','items':[
             {'id':1,'row_number':2,'company_name':'A','state':'completed','evidence':{},'error':''},
             {'id':2,'row_number':3,'company_name':'B','state':'queued','evidence':None,'error':''}]}
-        result=handle_research(self.p,{'action':'batch_status','batch_id':BID,'limit':1},self.service,store)
+        with patch('app.company_research.CompanyResearchStore.find_batch',return_value=None):
+            result=handle_research(self.p,{'action':'batch_status','batch_id':BID,'limit':1},self.service,store)
         self.assertEqual(len(result['items']),1)
         self.assertEqual(result['next_offset'],1)
         store.start_or_get.assert_not_called()
+
+    def test_batch_status_reads_the_unified_company_job(self):
+        with patch('app.company_research.CompanyResearchStore') as factory,patch('app.company_research.handle_company_research',return_value={'job_id':BID}) as status:
+            factory.return_value.find_batch.return_value={'id':BID}
+            result=handle_research(self.p,{'action':'batch_status','batch_id':BID},self.service)
+            self.assertEqual(result['job_id'],BID)
+            self.assertEqual(status.call_args.args[1]['action'],'company_status')
+
+    def test_reviewed_batch_findings_are_used_for_later_mail_without_raw_pages(self):
+        from app.mail.research import unified_batch_evidence
+        from pathlib import Path
+        import tempfile
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder,patch('app.mail.research.ROOT',Path(folder)),patch('app.company_research.CompanyResearchStore') as factory:
+            (Path(folder)/'.private/mail_research'/hashlib.sha256(b'actor-a').hexdigest()[:32]).mkdir(parents=True)
+            row={'company_name':'Actual Company','origin_batch_id':BID,'state':'completed',
+                'evidence':{'people':[{'name':'Jane Smith'}],'research':{'unused':'metadata'}}}
+            factory.return_value.find_batch.return_value={'items':[row]}
+            result=unified_batch_evidence('actor-a',BID,{'input':{'company_name':'Actual Company'}})
+            self.assertEqual(result,{'people':[{'name':'Jane Smith'}]})
+            row['state']='awaiting_review'
+            with self.assertRaises(ValueError):unified_batch_evidence('actor-a',BID,{'input':{'company_name':'Actual Company'}})
 
     def test_batch_worker_caps_company_parallelism_deduplicates_and_isolates_failure(self):
         class MemoryStore:

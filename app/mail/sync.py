@@ -47,8 +47,12 @@ def clean_mid(value):
 
 def parse_message(raw, fallback):
     m = email.message_from_bytes(raw, policy=policy.default)
+    from app.mail.filtering import classify
+    classification,filter_reason=classify(m)
     sender = next((a.lower() for _, a in getaddresses(m.get_all('From', []))), '')
     recipients = sorted({a.lower() for _, a in getaddresses(m.get_all('To', []) + m.get_all('Cc', [])) if a})
+    to_emails = sorted({a.lower() for _,a in getaddresses(m.get_all('To', [])) if a})
+    cc_emails = sorted({a.lower() for _,a in getaddresses(m.get_all('Cc', [])) if a})
     try:
         when = parsedate_to_datetime(str(m.get('Date', '')))
         if when.tzinfo is None: when = when.replace(tzinfo=timezone.utc)
@@ -69,9 +73,12 @@ def parse_message(raw, fallback):
     mid = clean_mid(m.get('Message-ID'))
     # Copies with the same message ID and same content coalesce only for statistics.
     logical = hashlib.sha256(('\n'.join([mid or '', sender, ','.join(recipients), str(m.get('Subject','')), when.isoformat(), body])).encode()).hexdigest()
-    return dict(message_id=mid, logical_key=logical, sender=sender, recipients=recipients,
+    result=dict(message_id=mid, logical_key=logical, sender=sender, recipients=recipients,
+                to_emails=to_emails,cc_emails=cc_emails,
                 subject=str(m.get('Subject', ''))[:1000], body=body, refs=[r for r in refs if r],
-                occurred_at=when, event_kind=header_kind(m))
+                occurred_at=when, event_kind=header_kind(m),classification=classification,filter_reason=filter_reason)
+    if classification=='security_notice':result.update(subject='[已过滤账号安全通知]',body='',sender='',recipients=[],to_emails=[],cc_emails=[],message_id=None,refs=[],event_kind='security_notice')
+    return result
 
 
 def uidvalidity(box):
@@ -119,7 +126,7 @@ def fetch_batch(box, folder, checkpoint, limit=100):
         date = re.search(rb'INTERNALDATE "([^"]+)"', text)
         fallback = datetime.strptime(date[1].decode(), '%d-%b-%Y %H:%M:%S %z') if date else datetime.now(timezone.utc)
         row = parse_message(raw, fallback)
-        if large: row['body'] = '[邮件超过2MB，试验仅保存邮件头；请到原邮箱查看正文和附件]'
+        if large and row['classification']!='security_notice': row['body'] = '[邮件超过2MB，试验仅保存邮件头；请到原邮箱查看正文和附件]'
         rows.append({**row, 'uid': uid})
     return rows, validity, (rows[-1]['uid'] if rows else last), len(numbers) <= limit, reset
 
@@ -127,6 +134,7 @@ def fetch_batch(box, folder, checkpoint, limit=100):
 def persist_batch(conn, p, mailbox, checkpoint, rows, validity, last, complete, reset, store):
     direction = 'received' if checkpoint['folder'] == 'INBOX' else 'sent'
     mode = 'backfill' if checkpoint['backfill'] or reset else 'live'
+    from app.mail.crm_projection import ProjectionRepository
     with conn.cursor(row_factory=dict_row) as cur:
         for row in rows:
             # Mail evidence does not create or update sales records.
@@ -134,16 +142,23 @@ def persist_batch(conn, p, mailbox, checkpoint, rows, validity, last, complete, 
             if direction == 'sent': row['event_kind'] = 'sent'
             cur.execute('''INSERT INTO customer_email_interactions
                 (actor_userid,mailbox,folder,uidvalidity,uid,message_id,logical_key,direction,sender_email,recipient_emails,
-                 subject,body_text,refs,received_at,sent_at,event_kind,ingest_mode,lead_id,customer_id,match_status,response_status,business_lead_id)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                 subject,body_text,refs,received_at,sent_at,event_kind,ingest_mode,lead_id,customer_id,match_status,response_status,business_lead_id,raw_data)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT(actor_userid,mailbox,folder,uidvalidity,uid) DO NOTHING RETURNING id''',
                 (p.userid,mailbox,checkpoint['folder'],validity,row['uid'],row['message_id'],row['logical_key'],
                  'inbound' if direction=='received' else 'outbound',
                  row['sender'],row['recipients'],row['subject'],row['body'],Jsonb(row['refs']),
                  row['occurred_at'] if direction=='received' else None,row['occurred_at'] if direction=='sent' else None,
                  row['event_kind'],mode,lead,customer,'unmatched',
-                 'pending' if direction=='received' else None,business_lead))
+                 'pending' if direction=='received' else None,business_lead,
+                 Jsonb({'mail_classification':row.get('classification','needs_review'),'filter_reason':row.get('filter_reason','legacy'),
+                        'address_headers_v1':{'to':row.get('to_emails',[]),'cc':row.get('cc_emails',[])},
+                        'body_omitted':row.get('classification')=='security_notice'})))
             cur.fetchone()
+        if direction == 'received':
+            # A synced workbench row must be refreshed when its reply arrives.
+            for row in rows:
+                ProjectionRepository.invalidate(conn, p.userid, mailbox, row.get('refs'))
         cur.execute('''UPDATE mail_pilot_sync SET uidvalidity=%s,last_uid=%s,backfill=%s,
             requested=%s,synced_at=NOW(),last_error=NULL WHERE actor_userid=%s AND mailbox=%s AND folder=%s''',
             (validity,last,False if complete else checkpoint['backfill'] or reset,not complete,p.userid,mailbox,checkpoint['folder']))

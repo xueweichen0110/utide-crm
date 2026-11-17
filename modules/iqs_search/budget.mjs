@@ -28,10 +28,20 @@ function validScope(scope) {
     field => typeof scope[field] === 'string' && scope[field].trim() && scope[field].length <= 1000);
 }
 
-async function withBudget({ directory, scope, kind, key, run }) {
+export function qualityLimits() {
+  const setting=(key,fallback,max)=>{
+    const value=Number(process.env[key]||fallback);
+    if(!Number.isInteger(value)||value<1||value>max)throw Error('invalid_research_budget_configuration');
+    return value;
+  };
+  return {search:setting('UTIDE_RESEARCH_SEARCH_LIMIT',6,12),fetch:setting('UTIDE_RESEARCH_PAGE_LIMIT',12,24),
+    render:setting('UTIDE_RESEARCH_RENDER_LIMIT',4,8)};
+}
+
+async function withBudget({ directory, scope, kind, key, run, limits=LIMITS }) {
   if (!validScope(scope)) return { success: false, error: 'trusted_task_scope_required' };
   if (typeof key !== 'string' || !key.trim() || key.length > 4000) return { success: false, error: 'invalid_budget_key' };
-  const limit = LIMITS[kind];
+  const limit = limits[kind];
   if (!limit) return { success: false, error: 'unknown_budget_kind' };
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   const file = path.join(directory, hash(kind + '\n' + scopeKey(scope)) + '.json');
@@ -77,17 +87,22 @@ async function withBudget({ directory, scope, kind, key, run }) {
   }
 }
 
-export async function budgetedSearch({ directory, scope, query, run, cacheVersion = 'overseas-v2' }) {
+export async function budgetedSearch({ directory, scope, query, run, cacheVersion = 'overseas-v2', limits=LIMITS }) {
   const normalized = normalizeQuery(query);
   const key = `${cacheVersion}\n${normalized}`;
   if (!normalized) return { success: false, error: 'invalid_query' };
-  return withBudget({ directory, scope, kind: 'search', key, run: attempt => run(query, attempt) });
+  return withBudget({ directory, scope, kind: 'search', key, run: attempt => run(query, attempt),limits });
 }
 
-export async function budgetedFetch({ directory, scope, url, run, cacheVersion = 'page-fetch-v1' }) {
+export async function budgetedFetch({ directory, scope, url, run, cacheVersion = 'page-fetch-v1', limits=LIMITS }) {
   const normalized = normalizeUrl(url);
   if (!normalized) return { success: false, error: 'invalid_url' };
-  return withBudget({ directory, scope, kind: 'fetch', key: `${cacheVersion}\n${normalized}`, run: () => run(normalized) });
+  return withBudget({ directory, scope, kind: 'fetch', key: `${cacheVersion}\n${normalized}`, run: () => run(normalized),limits });
+}
+
+export async function budgetedRender({directory,scope,url,run,limits=qualityLimits()}) {
+  return withBudget({directory,scope,kind:'render',key:`quality-v1\n${url}`,limits,
+    run:async()=>({success:true,...await run(url)})});
 }
 
 export const BUDGET_LIMITS = LIMITS;
