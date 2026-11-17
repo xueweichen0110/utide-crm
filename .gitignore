@@ -85,6 +85,20 @@ fda_503b_test.csv
 /docs/superpowers/
 /docs/README.local.md
 /docs/.obsidian/
+# 本地归档（旧版本包、历史文档）：不回填 git；已跟踪的历史文件保持跟踪状态
+/archive/
+
+# 运行产物与本地临时工作区：不入库
+/artifacts/
+/tmpguard/
+/tmp_sheet/
+/.codex-test-tmp/
+/.screenshots/
+*.tgz
+
+# 仅本地留档：带日期的交接、验收与诊断记录（结构性与规范类文档正常入库）
+/docs/*20[0-9][0-9][0-9][0-9][0-9][0-9]*
+/scripts/*20[0-9][0-9][0-9][0-9][0-9][0-9]*
 # 仅本地保留：打包脚本 scripts/build_mail_release_v5.py 依赖其本地副本
 /docs/Docker镜像开发与部署入门指南.md
 
