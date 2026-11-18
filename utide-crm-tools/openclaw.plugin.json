@@ -67,7 +67,9 @@
       "utide_crm_intake_preview",
       "utide_crm_intake_confirm",
       "utide_crm_batch_preview",
-      "utide_crm_batch_action"
+      "utide_crm_batch_action",
+      "utide_crm_record_read",
+      "utide_crm_identity_review"
     ]
   },
   "toolMetadata": {
@@ -132,6 +134,18 @@
       ]
     },
     "utide_crm_batch_action": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_record_read": {
+      "profiles": [
+        "coding",
+        "full"
+      ]
+    },
+    "utide_crm_identity_review": {
       "profiles": [
         "coding",
         "full"

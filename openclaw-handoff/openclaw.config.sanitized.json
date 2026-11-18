@@ -128,7 +128,7 @@
     "lastRunMode": "local"
   },
   "meta": {
-    "lastTouchedVersion": "2026.7.1-2",
+    "lastTouchedVersion": "2026.9.5-zh.1",
     "lastTouchedAt": "2026-09-24T07:38:53.243Z"
   },
   "plugins": {
@@ -159,7 +159,21 @@
         "enabled": true
       },
       "utide-crm-tools": {
-        "enabled": true
+        "enabled": true,
+        "config": {
+          "apiOrigin": "http://127.0.0.1:8000",
+          "bridgeKeyPath": "<本地 bridge 密钥路径，真实值不入库>",
+          "accountRoutes": {
+            "<企微账号标识>": {
+              "agentId": "<该账号对应的 agent id>",
+              "apiOrigin": "http://127.0.0.1:8000",
+              "bridgeKeyPath": "<该账号的 bridge 密钥路径>"
+            }
+          },
+          "batchResearchGuardAgents": [
+            "<需要批量研究守卫的 agent id>"
+          ]
+        }
       }
     },
     "load": {
