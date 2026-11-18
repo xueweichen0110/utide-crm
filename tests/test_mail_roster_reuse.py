@@ -171,15 +171,16 @@ class Files:
 
 
 def roster_content(extra_source=False, extra_row=False):
-    header = ['公司编号', '公司名称', '邮箱', '联系人']
-    rows = [['C001', 'Acme', 'jane@acme.test', 'Jane'],
-            ['C002', 'Beta Bio', 'bob@beta.test', 'Bob']]
+    rows = [['C001', 'Acme', 'jane@acme.test', 'Jane', 'A', ''],
+            ['C002', 'Beta Bio', 'bob@beta.test', 'Bob', 'B', '']]
     if extra_row:
-        rows.append(['C003', 'Gamma', 'gil@gamma.test', 'Gil'])
+        rows.append(['C003', 'Gamma', 'gil@gamma.test', 'Gil', 'C', ''])
+    sheet = main_sheet(rows)
     if extra_source:
-        sheet = {'name': '主表', 'rows': [['示例名单'], [], header + ['名单来源']] + rows}
-        return build_workbook([{**main_sheet(rows), 'rows': sheet['rows']}])
-    return build_workbook([main_sheet(rows)])
+        sheet['rows'][2] = sheet['rows'][2] + ['名单来源']
+        for index in range(3, len(sheet['rows'])):
+            sheet['rows'][index] = sheet['rows'][index] + ['DCAT名单']
+    return build_workbook([sheet])
 
 
 class ReuseHarness(unittest.TestCase):
@@ -267,11 +268,16 @@ class PreviewReuseTests(ReuseHarness):
             self.assertEqual(str(scope[key]), str(batch[key]))
 
     def test_same_filename_different_content_creates_a_new_batch(self):
-        service_a, connect, _ = self.service(roster_content())
+        from app.mail.roster_import import RosterImportService
+        connect = Connect()
         file_id = str(uuid.uuid4())
+        service_a = RosterImportService(connect=connect, files=Files(roster_content()),
+                                        principal_loader=FakePrincipal)
         first = self.preview(service_a, file_id)
         # Same name and same file_id, but the workbook now carries a source column.
-        service_b, _, _ = self.service(roster_content(extra_source=True))
+        service_b = RosterImportService(connect=connect,
+                                        files=Files(roster_content(extra_source=True)),
+                                        principal_loader=FakePrincipal)
         second = self.preview(service_b, file_id)
         self.assertNotEqual(first['batch_code'], second['batch_code'])
         self.assertNotEqual(connect.db.batches[first['batch_code']]['file_sha256'],

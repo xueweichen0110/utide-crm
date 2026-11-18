@@ -307,7 +307,6 @@ class ProjectionRepository:
 
 def sync_mail_crm(actor,limit=20):
     if os.getenv('UTIDE_MAIL_CRM_SYNC_ENABLED')!='1':return {'state':'disabled','synced':0}
-    if actor not in (os.getenv('UTIDE_MAIL_CRM_USERS') or '').split(','):return {'state':'actor_not_enabled','synced':0}
     p=load_principal(actor)
     if not p:raise ValueError('mail_crm_identity_missing')
     p.require('mail:crm-sync','write',p.userid);mailbox=authorize_mail(actor,'read',p)

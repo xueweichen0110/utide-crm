@@ -13,6 +13,9 @@ const who=(account,route,actor)=>({actor,session:route.sessionKey,account:accoun
 const enabled=(route,chatType)=>chatType==='direct' && ['wecom-crm','wecom-crm-production'].includes(route.agentId);
 
 async function confirmCRMReview(identity,active,config){
+  // Roster approval belongs to the plugin's signed roster binding, never the
+  // CRM direct-submit path. Returning null continues through that existing gate.
+  if(active?.question?.rosterBatch)return null;
   if(active?.automatic || active?.question?.crmReview!==true || active.question.state!=='answered')return null;
   const bridge=resolveBridge(config,{actor:identity.actor,sessionKey:identity.session,accountId:identity.account,agentId:identity.agent,channel:'wecom'});
   const key=(await readFile(bridge.keyPath,'utf8')).trim();

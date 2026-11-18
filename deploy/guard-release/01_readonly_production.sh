@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 只读核查：不切换镜像、不重启、不写库、不改配置、不导出客户数据、不打印凭证值。
 # 用途：四文件守卫候选发布前，确认正式基线未变化。
-# 用法：bash 01_readonly_production.sh
+# 用法：cd /root && bash 01_readonly_production.sh
 #       UTIDE_PROD_API_CONTAINER=<实际容器名> bash 01_readonly_production.sh
 set -euo pipefail
 
@@ -27,11 +27,13 @@ docker image inspect "$IMG" --format 'id={{.Id}} tags={{.RepoTags}} digests={{.R
 docker inspect -f '{{range .Mounts}}{{println .Type "|" .Source " -> " .Destination " | rw=" .RW}}{{end}}' "$API" | tee "$OUT/04-mounts.txt"
 
 # 3. 镜像外改动与源码指纹
+#    扫描范围与 scripts/collect_runtime_baseline.py 的 SOURCE_DIRS 一致：
+#    app scripts modules sql database tests，排除 __pycache__/.git/node_modules。
+#    只扫 app+scripts 的 *.py 会得到 133，比基线少 56，属口径差异不是环境变化。
 docker diff "$API" > "$OUT/10-docker-diff.txt" || fail "docker diff 失败"
 grep -E '^[AC] /app/' "$OUT/10-docker-diff.txt" > "$OUT/11-app-diff.txt" || true
-docker exec "$API" sh -c 'cd /app && find app scripts -type f -name "*.py" | sort | xargs sha256sum' > "$OUT/12-src-sha.txt" || fail "源码指纹采集失败"
-wc -l < "$OUT/12-src-sha.txt" > "$OUT/13-src-count.txt"
-echo "src_files=$(cat "$OUT/13-src-count.txt")" | tee -a "$OUT/00-meta.txt"
+docker exec "$API" sh -c 'cd /app && for d in app scripts modules sql database tests; do [ -d "$d" ] && find "$d" -type f ! -path "*/__pycache__/*" ! -path "*/.git/*" ! -path "*/node_modules/*" -print0; done | xargs -0 -r sha256sum | sort -k2' > "$OUT/12-src-sha.txt" || fail "源码指纹采集失败"
+echo "src_files=$(wc -l < "$OUT/12-src-sha.txt")" | tee "$OUT/13-src-count.txt"
 
 # 4. 六个正式运行热修 + 四个待替换文件（替换前应等于 guard before）
 cat > "$OUT/14-expected.tsv" <<'EXPECTED'
@@ -61,7 +63,7 @@ while IFS=$'\t' read -r path want kind; do
 done < "$OUT/14-expected.tsv"
 cat "$OUT/15-fingerprint-check.txt"
 
-# 5. 同项目容器（监听器/调度归属）与进程
+# 5. 同项目容器与进程（镜像无 ps，用 /proc 读 cmdline）
 PROJ=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$API")
 if [ -n "$PROJ" ]; then
   docker ps -a --filter "label=com.docker.compose.project=$PROJ" \
@@ -69,20 +71,30 @@ if [ -n "$PROJ" ]; then
 else
   docker ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Label "com.docker.compose.project"}}' | sort | tee "$OUT/20-project-containers.txt"
 fi
-docker exec "$API" sh -c 'ps -ef' > "$OUT/21-api-processes.txt" 2>&1 || true
+docker exec "$API" sh -c 'for p in /proc/[0-9]*; do printf "%s " "${p#/proc/}"; tr "\0" " " < "$p/cmdline" 2>/dev/null; echo; done' > "$OUT/21-api-processes.txt" 2>&1 || true
 cat "$OUT/21-api-processes.txt"
 
 # 6. 配置存在性（只判有无，不输出值）
 docker exec "$API" sh -c 'for k in UTIDE_MAIL_SEND_ENABLED UTIDE_MAIL_CRM_SYNC_ENABLED UTIDE_MAIL_WORKBENCH_SYNC_ENABLED UTIDE_MAIL_CRM_LAYOUT UTIDE_MAIL_CRM_USERS UTIDE_MAIL_CRM_DOC_ID UTIDE_MAIL_CRM_SHEET_ID UTIDE_MAIL_CRM_EXTRA_FIELD_IDS_JSON UTIDE_MAIL_PROSPECT_SOURCE_ALIASES_JSON WECOM_CORP_ID WECOM_SMARTSHEET_CORP_SECRET DB_HOST DB_NAME DB_USER; do if [ -n "$(printenv "$k" 2>/dev/null)" ]; then echo "$k=<set>"; else echo "$k=unset"; fi; done' | tee "$OUT/30-config-presence.txt"
 docker exec "$API" sh -c 'echo DB_NAME=$(printenv DB_NAME); echo UTIDE_MAIL_SEND_ENABLED=$(printenv UTIDE_MAIL_SEND_ENABLED); echo UTIDE_MAIL_CRM_SYNC_ENABLED=$(printenv UTIDE_MAIL_CRM_SYNC_ENABLED)' | tee "$OUT/31-config-values.txt"
 
-# 7. 数据库与迁移对象（只读，psycopg3：连接级 read_only，不写表）
-docker exec -i "$API" python - <<'PY' | tee "$OUT/40-db-readonly.txt"
+# 7. 数据库与迁移对象（psycopg3 连接级 read_only；单条无权限只记录不中断）
+docker exec -i "$API" python - <<'PY' > "$OUT/40-db-readonly.txt" 2>&1 || fail "数据库只读查询失败，见 $OUT/40-db-readonly.txt"
 from app.db import get_connection
 
 objs = ['mail_followups', 'mail_prospects', 'mail_prospect_contacts', 'mail_prospect_links',
         'mail_prospect_advice', 'mail_prospect_sources', 'mail_import_batches',
         'mail_import_rows', 'mail_pilot_actions', 'mail_batches', 'mail_batch_items']
+
+
+def safe(fn, label):
+    try:
+        return fn()
+    except Exception as exc:
+        print('%s_error %s: %s' % (label, type(exc).__name__, exc))
+        return None
+
+
 conn = get_connection()
 try:
     conn.read_only = True
@@ -94,38 +106,32 @@ try:
         if conn.execute('SELECT to_regclass(%s)', ('public.' + n,)).fetchone()[0] is None:
             print('skip_columns', n)
             continue
-        cols = conn.execute("""SELECT column_name,data_type,is_nullable,column_default
-                               FROM information_schema.columns
-                               WHERE table_schema='public' AND table_name=%s
-                               ORDER BY ordinal_position""", (n,)).fetchall()
+        cols = safe(lambda n=n: conn.execute("""SELECT column_name,data_type,is_nullable,column_default
+                                                 FROM information_schema.columns
+                                                 WHERE table_schema='public' AND table_name=%s
+                                                 ORDER BY ordinal_position""", (n,)).fetchall(), 'columns_' + n)
         print('columns', n, cols)
-        cons = conn.execute("""SELECT conname,contype,pg_get_constraintdef(oid)
-                               FROM pg_constraint WHERE conrelid=to_regclass(%s)
-                               ORDER BY conname""", ('public.' + n,)).fetchall()
+        cons = safe(lambda n=n: conn.execute("""SELECT conname,contype,pg_get_constraintdef(oid)
+                                                 FROM pg_constraint WHERE conrelid=to_regclass(%s)
+                                                 ORDER BY conname""", ('public.' + n,)).fetchall(), 'constraints_' + n)
         print('constraints', n, cons)
-    print('state_values', conn.execute("""SELECT conname, pg_get_constraintdef(oid)
-                                          FROM pg_constraint
-                                          WHERE conrelid=to_regclass('public.mail_pilot_actions')
-                                            AND contype='c'""").fetchall())
-    if conn.execute("SELECT to_regclass('public.utide_mail_schema_versions')").fetchone()[0]:
-        print('versions_rows', conn.execute('SELECT * FROM utide_mail_schema_versions ORDER BY 1').fetchall())
-    else:
-        print('versions_table missing')
+    print('versions_rows', safe(lambda: conn.execute('SELECT * FROM utide_mail_schema_versions ORDER BY 1').fetchall(), 'versions'))
 finally:
     conn.rollback()
     conn.close()
 PY
+cat "$OUT/40-db-readonly.txt"
 
 # 8. 候选替换前调用点兼容（只读 grep，不执行）
 {
   echo '--- identity_verified in api.py ---'
   docker exec "$API" sh -c 'grep -n "identity_verified" /app/app/api.py || true'
-  echo '--- pilot calls ---'
+  echo '--- pilot calls in api.py ---'
   docker exec "$API" sh -c 'grep -nE "pilot\.(confirm|save_reviewed)\(" /app/app/api.py || true'
-  echo '--- document parse calls ---'
+  echo '--- document parse calls in api.py ---'
   docker exec "$API" sh -c 'grep -nE "\.parse\(" /app/app/api.py || true'
-  echo '--- batch service calls ---'
-  docker exec "$API" sh -c 'grep -nE "BatchService\(\)|\.dispatch\(" /app/app/api.py || true'
+  echo '--- other importers of the 4 files ---'
+  docker exec "$API" sh -c 'grep -rln "app.mail.pilot\|app.mail.batch\|app.mail.store\|app.document_files" /app/app /app/scripts 2>/dev/null || true'
 } | tee "$OUT/50-callsites.txt"
 
 # 9. 证据自带校验
@@ -137,4 +143,4 @@ if [ "$bad" -ne 0 ]; then
   exit 2
 fi
 echo "RESULT=FINGERPRINT_OK" | tee -a "$OUT/00-meta.txt"
-echo "回传：$OUT 下的 00、01、02、03、04、11、12、13、15、20、21、30、31、40、50 与 SHA256SUMS"
+echo "回传：$OUT 下的 01、02、03、04、11、12、13、15、20、21、30、31、40、50 与 SHA256SUMS"

@@ -275,44 +275,12 @@ def mail_followup_job():
 
 
 def mail_workbench_job():
-    """One five-minute pass over the same scheduler: sync, link, project.
-
-    Disabled by default. It never sends mail and never creates CRM objects.
-    """
-    if os.getenv("UTIDE_MAIL_WORKBENCH_SYNC_ENABLED") != "1":
-        return
-    users = [value.strip() for value in (os.getenv("UTIDE_MAIL_CRM_USERS") or "").split(",") if value.strip()]
-    if not users:
-        logger.warning("邮件跟进同步已启用，但未配置 UTIDE_MAIL_CRM_USERS；本轮跳过。")
-        return
-    from app.access_control import load_principal
-    from app.mail.accounts import authorize_mail
-    from app.mail.crm_projection import sync_mail_crm
-    from app.mail.prospects import ProspectService
-    from app.mail.sync import sync_user
-    for actor in users:
-        try:
-            logger.info("邮件跟进同步：开始同步 %s 的本人邮箱。", actor)
-            sync_user(actor)
-        except Exception as exc:
-            logger.warning("邮件跟进同步：%s 邮箱同步失败（%s），保留断点；本轮继续其他账号。",
-                           actor, type(exc).__name__)
-        try:
-            principal = load_principal(actor)
-            mailbox = authorize_mail(actor, "read", principal)
-            counts = ProspectService().link_sent_mail(actor, mailbox)
-            logger.info("邮件跟进同步：%s 的待触达关联结果 %s。", actor, counts)
-        except Exception:
-            logger.exception("邮件跟进同步：%s 的待触达关联失败。", actor)
-        try:
-            logger.info("邮件跟进同步：%s 的邮件工作台写入结果 %s。", actor, sync_mail_crm(actor))
-        except Exception:
-            logger.exception("邮件跟进同步：%s 的邮件工作台写入失败。", actor)
-        try:
-            logger.info("邮件跟进同步：%s 的待触达工作台写入结果 %s。",
-                        actor, ProspectService().sync_projection(actor))
-        except Exception:
-            logger.exception("邮件跟进同步：%s 的待触达工作台写入失败。", actor)
+    """Reuse the mail-only runner; mailbox ingestion belongs to its listener."""
+    from app.mail.workbench_sync import run_once
+    try:
+        logger.info("邮件跟进同步：%s", run_once())
+    except Exception as error:
+        logger.warning("邮件跟进同步失败：%s", type(error).__name__)
 
 
 def _intelligence_hours():
@@ -393,13 +361,13 @@ def build_scheduler(mode="all"):
         )
     workbench_minutes = 0
     if mode == "all":
-        workbench_minutes = max(
-            5, int(os.getenv("UTIDE_MAIL_WORKBENCH_INTERVAL_MINUTES", "5"))
-        )
+        from app.mail.workbench_sync import interval_seconds
+        workbench_seconds = interval_seconds()
+        workbench_minutes = workbench_seconds / 60
         scheduler.add_job(
             mail_workbench_job,
             "interval",
-            minutes=workbench_minutes,
+            seconds=workbench_seconds,
             id="mail_workbench_job",
             replace_existing=True,
             next_run_time=datetime.now(timezone) + timedelta(seconds=40),

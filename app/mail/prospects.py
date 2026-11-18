@@ -947,8 +947,10 @@ class ProspectService:
         if (os.getenv('UTIDE_MAIL_CRM_SYNC_ENABLED') != '1'
                 and os.getenv('UTIDE_MAIL_WORKBENCH_SYNC_ENABLED') != '1'):
             return {'state': 'disabled', 'synced': 0}
-        if actor not in (os.getenv('UTIDE_MAIL_CRM_USERS') or '').split(','):
-            return {'state': 'actor_not_enabled', 'synced': 0}
+        principal = self.principal_loader(actor)
+        principal.require('mail:crm-sync', 'write', actor)
+        from app.mail.accounts import authorize_mail
+        authorize_mail(actor, 'read', principal)
         from app.mail.crm_projection import ProjectionRepository, WeComMailSink
         from app.mappings.mail_workbench import encode_mail_workbench
         from app.wecom_client import _plain_text_cell_value
@@ -962,7 +964,6 @@ class ProspectService:
                 labels = {}
         except ValueError:
             labels = {}
-        principal = self.principal_loader(actor)
         counts = {'synced': 0, 'needs_review': 0, 'outcome_unknown': 0}
         with self.connect() as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute('''SELECT * FROM mail_prospects p
