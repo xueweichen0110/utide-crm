@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timezone,timedelta
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -19,6 +20,7 @@ from app.mail.quality import quality_issues
 
 POLICY='mail-send-quality-v2'
 POOL=ThreadPoolExecutor(max_workers=1,thread_name_prefix='smtp-batches')
+LOG=logging.getLogger(__name__)
 def fingerprint(value):return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 class BatchSendAction(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -122,7 +124,15 @@ class BatchSendingService:
             if grant.get('exp',float('inf'))<=int(time.time()*1000):raise HTTPException(403,'发送授权已过期')
         key=fingerprint([grant['session'],grant['jti']])
         approved=self.store.approve(p.userid,address,row['id'],row['approval_hash'],key)
-        if row['state']=='review' and approved['state']=='queued':self.executor.submit(self.run,p.userid,address,str(row['id']))
+        if row['state']=='review' and approved['state']=='queued':
+            try:
+                self.executor.submit(self.run,p.userid,address,str(row['id']))
+            except Exception as error:
+                LOG.error('mail_batch_dispatch_unconfirmed batch_id=%s error_type=%s',
+                          row['id'],type(error).__name__)
+                return {'type':'result','state':approved['state'],
+                        'send_batch_id':str(row['id']),'dispatch_state':'unconfirmed',
+                        'message':'本批批准已保存，后台调度暂未确认；不能据此判断邮件已发送或未发送。不要重复提交批准，请用batch_status核对逐封状态，并提供任务编号给管理员检查后台执行情况。'}
         if approved['state']!='queued':return self.status(p.userid,address,approved,action.offset,action.limit,None)
         return {'type':'result','state':approved['state'],'send_batch_id':str(row['id']),
             'message':'本批授权已登记。后台逐封检查并发送，请用batch_status查询；不是已全部发送。'}

@@ -204,6 +204,15 @@ class SendingService:
         if row['expires_at']<=datetime.now(timezone.utc):raise ValueError('发送预览已过期，请重新核对')
         current=self.snapshot(p,address,row['draft_id'])
         if current!=row['snapshot']:raise ValueError('邮箱草稿已变化，请重新预览；未发送')
+        # Reading the live draft can block on IMAP. Do not reuse authorization
+        # from before that read for either single or batch SMTP submission.
+        if os.getenv('UTIDE_MAIL_SEND_ENABLED')!='1':
+            raise HTTPException(403,'核对草稿期间邮件发送已关闭，本封尚未发送；请联系管理员确认开关后重新预览。')
+        fresh=self.principal_loader(p.userid)
+        if not fresh or fresh.userid!=p.userid:
+            raise HTTPException(403,'核对草稿期间发送身份已失效，本封尚未发送；请联系管理员核实账号后重新预览。')
+        if self.pilot.authorize(fresh,'write')!=address:
+            raise HTTPException(403,'核对草稿期间本人邮箱绑定已变化，本封尚未发送；请核实邮箱绑定后重新预览。')
         raw=build_message(address,row['draft_id'],current['payload']).as_bytes()
         claimed=self.store.claim(p.userid,address,send_id,grant_key,batch_scope=batch_scope) if batch_scope else self.store.claim(p.userid,address,send_id,grant_key)
         if not claimed:

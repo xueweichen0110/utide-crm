@@ -3,12 +3,15 @@
 This is the compatibility executor, not the new preview/confirmation contract.
 """
 from fastapi import HTTPException
+import logging
 from app import access_control as acl
 from app.crm.models import ActorInput, SalesIntake
 from app.crm.customers import write_customer
 from app.crm.contacts import write_contact
 from app.crm.opportunities import write_opportunity
 from app.crm.activities import write_activity
+
+LOG = logging.getLogger(__name__)
 
 
 def execute_intake(data: SalesIntake, principal, request_id, connection_factory):
@@ -56,8 +59,11 @@ def execute_intake(data: SalesIntake, principal, request_id, connection_factory)
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception as error:
+        # Raw database/transport errors may include credentials or customer data.
+        LOG.error('crm_intake_failed request_id=%s error_type=%s',
+                  request_id, type(error).__name__)
         raise HTTPException(
             status_code=500,
-            detail="操作失败，请联系管理员"
+            detail=f"本次客户及关联资料录入结果暂时无法确认，请勿重复提交；请联系管理员核对，并提供请求编号：{request_id}"
         )
