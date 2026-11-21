@@ -26,7 +26,7 @@
 双Agent配置变更先读取服务器当前bindings、账号及工具策略，合并指定条目，不覆盖main原有行为。共享Gateway重启影响两边，插件重装还可能改变官方通道实际安装路径，后续补丁应重新定位。
 
 
-核对日期：2026-10-26。阅读对象：希望理解项目实现、配置和开发流程的产品负责人及维护人员。
+核对日期：2026-10-26；2026-11-21 增补邮件关联与线索同步入口，见第 13 节。阅读对象：希望理解项目实现、配置和开发流程的产品负责人及维护人员。
 
 本文以当前本地源码为依据，结合现有部署记录解释技术实现，不是服务器实时巡检报告。代码支持、打包完成、镜像构建、容器运行、真实业务验收是五种不同状态。QiGang 已完成绑定，以用户最新确认为准。
 
@@ -282,7 +282,7 @@ python -m uvicorn app.api:app --host 0.0.0.0 --port 8000 --no-proxy-headers
 
 修改流程为：读取本人当前稿、精确核验草稿身份及内容版本、合并可兼容改动、追加新版、复查原稿、定向删除旧UID。保留UIDPLUS等安全条件；失败不按主题或最新时间随意选择一封覆盖。
 
-当前本地代码除纯文本外，已增加受限制的HTML草稿处理和身份恢复逻辑，见 `app/mail/draft_html.py`、`app/mail/draft_recovery.py` 及[HTML草稿部署说明](html-draft-deploy-20261026.md)。这不是任意附件/富文本无损编辑能力，实际支持边界按模块校验及真实验收确定。
+当前本地代码除纯文本外，已增加受限制的HTML草稿处理和身份恢复逻辑，见 `app/mail/draft_html.py`、`app/mail/draft_recovery.py`。这不是任意附件/富文本无损编辑能力，实际支持边界按模块校验及真实验收确定。
 
 若IMAP APPEND已开始后失败，可能已经生成新版，因此返回 `outcome_unknown` 并保留现场，不能自动重试或把剩下正文正确当替换成功。
 
@@ -320,7 +320,7 @@ IQS搜索负责找网址；普通HTTP抓取负责拿网页；Browserless负责�
 
 当前抓取先取静态内容，在配置齐全且满足触发条件时调用 `BROWSERLESS_URL` 的 `/content`；凭据来自 `BROWSERLESS_TOKEN`。有超时、响应大小和目标验证等限制。渲染失败时若有静态证据可保留。它不会自动补齐所有联系人或绕过任意网站限制。
 
-[HTML与Browserless合并发布说明](mail-html-browserless-deployment-20261026.md)记录两边HTML基线及后续r2候选步骤；该说明同时明确候选包不等于已上线。本轮没有取得r2线上验收输出。
+HTML 与 Browserless 的合并发布记录已归档；候选包不等于已上线，本轮没有取得 r2 线上验收输出。
 
 ### 8.4 批量生成的模型另算
 
@@ -373,7 +373,7 @@ src/index.ts
 
 ## 11. 发布、排障与当前证据边界
 
-按[双环境邮件发布固定流程](双环境邮件发布固定流程.md)理解共享组件和四个服务的关系；具体版本必须按该包最新说明执行。本日Browserless候选允许先测试再正式，不能把早期“所有包必须同一时刻切两边”套到所有更新。
+共享组件与四个服务的发布关系按本地归档的双环境发布流程核对；具体版本按对应发布说明执行，不能把早期“所有包必须同一时刻切两边”套到所有更新。
 
 一般顺序：核对需求/源码和运行基线 → 构建测试所需镜像 → 离线/容器回归 → 测试真实业务 → 按范围更新插件/通道/Skill/正式镜像 → 验收并记录 → 保留回滚。
 
@@ -395,7 +395,22 @@ src/index.ts
 ## 12. 后续读哪些文档
 
 - [文档导航](README.md)：按学习、运维、开发和故障查找。
-- [docs整理评估](docs整理评估-20261026.md)：逐文件保留、合并、归档建议及引用证据。
 - [开发前核对流程](development-alignment.md)：新功能实施前对齐方法。
 
 遇到冲突时，先核对用户最新要求和当前源码，再查相应版本的运行证据。日期新不必然覆盖所有旧功能，早期命令也不能直接用于当前服务。
+
+## 13. 2026-11-21 增补：邮件关联与线索同步
+
+第 1–11 节描述的是 2026-10-26 的运行状态。本轮新增入口：
+
+| 入口 | 作用 |
+| --- | --- |
+| `scripts/mail_association_backfill.py` | 历史邮件与线索关联回填，默认只检查 |
+| `scripts/mail_followup_worker.py` | 常驻 worker：邮件事件对账与投影 |
+| `scripts/mail_webhook_sync.py` | 邮件表格 Webhook，默认检查 |
+| `scripts/sync_one_ai_lead_20261119.py` | 单条 AI 线索同步 |
+| `scripts/refetch_mail_headers_20261119.py` | 只读回取单封邮件头 |
+
+对应实现：`app/mail/webhook_sync.py`、`lead_link.py`、`business_screening.py`、`identity_intake.py`、`lead_mail_state.py`、`threading.py`、`first_touch.py`、`followup_scope.py`、`followup_signal.py`、`reply_analysis.py`、`reply_projection.py`；`app/screening/intake_service.py`、`intake.py`、`followup.py`、`ai_lead_sync.py`；`app/mappings/ai_leads.py`、`wecom_cells.py`。
+
+权限口径：共享线索池默认只读，写入需 `ai_crm` 显式授权；邮箱读取与线索写入是两项独立授权。详见[邮件关联与线索同步](mail-association-README.md)和[身份权限模块 README](identity-isolation-README.md)。
