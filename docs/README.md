@@ -11,7 +11,6 @@
 | 1 | [项目交接与运维手册](project-handover.md) | 系统边界、环境拓扑、配置入口、人员开通、日常运维、排障方向 |
 | 2 | [代码运行与 OpenClaw 调用详解](代码运行与OpenClaw调用详解.md) | 进程与调用链、工具与插件、身份认证、数据流 |
 | 3 | [接口参考](api-reference.md) | 鉴权、HTTP 路由、命令网关 action 协议、权限模型、错误码 |
-| 4 | [业务助手架构与开发技术需求](OpenClaw业务助手架构与开发技术需求.md) | 需求与设计，注意区分目标与已实现内容 |
 
 ## 按场景查找
 
@@ -19,6 +18,13 @@
 | --- | --- | --- |
 | 接口字段与端点 | [接口参考](api-reference.md) | 以源码为准；业务错误大量使用 `200 + type:error` |
 | 服务器部署 | [服务器部署](server-deployment.md) | 容器、网络、卷与启动顺序 |
+| 模块归属与整理 | [模块架构](module-architecture.md) | mail、crm、原子能力、共享能力，以及正式/本地边界和路径调整评估 |
+| 原子能力盘点 | [模块能力清单](module-capability-inventory.md) | 自有与共享能力、真实入口、副作用、守卫及独立交付缺口 |
+| 单客户画像与 ICP 演进 | [画像与演进边界](customer-profile-and-icp-evolution-20261120.md) | 评分链真实配置边界、只读画像快照、公司 ICP 参考与分层记忆最小设计 |
+| 身份权限与隔离 | [共享能力边界](shared-capability-boundaries.md) | 用户资源授权、对象归属、DB 角色权限及用量采集边界 |
+| 多人使用协作说明 | [身份权限模块 README](identity-isolation-README.md) | 给合作同事的身份链、配置、权限边界与接入约定 |
+| GitHub 审查交接 | [GitHub 清单](github-review-checklist.md) | 上传范围、逐文件状态、同事获取与复跑入口 |
+| 客户触达容量 | [邮件容量评估](mail-capacity-assessment.md) | 数千客户维护、批次队列、限速、恢复与扩容顺序 |
 | 开发环境与协作 | [开发环境与协作](development.md) | 本地启动、检查脚本与提交约定 |
 | 双环境邮箱发布 | [双环境邮件发布固定流程](双环境邮件发布固定流程.md) | 先测试后正式，共享组件按包说明更新 |
 | 权限与身份 | [ACCESS_CONTROL.md](../ACCESS_CONTROL.md)、[接口参考 §4、§7](api-reference.md) | 签名、防重放、身份注入与资源权限 |
