@@ -252,6 +252,9 @@ def sync_user(actor, connector=connect_mailbox, principal_loader=load_principal,
                 fresh = principal_loader(actor)
                 if authorize_mail(actor, 'read', fresh) != mailbox: raise ValueError('邮箱绑定已改变')
                 persist_batch(conn,fresh,mailbox,cp,rows,validity,last,complete,reset,store)
+                if rows:
+                    from app.mail.followup_signal import signal_new_mail
+                    signal_new_mail(conn)
                 conn.commit()
                 total += len(rows)
             fresh = principal_loader(actor)

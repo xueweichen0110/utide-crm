@@ -1,0 +1,404 @@
+{
+  "schema": {
+    "f3eogv": {
+      "title": "筛选编号",
+      "type": "text"
+    },
+    "f9C68T": {
+      "title": "统一市场情报ID",
+      "type": "text"
+    },
+    "feIUcr": {
+      "title": "关联市场情报",
+      "type": "text"
+    },
+    "f6LW6x": {
+      "title": "公司名称",
+      "type": "text"
+    },
+    "fOHlBi": {
+      "title": "重复标记",
+      "type": "text"
+    },
+    "f4RfSY": {
+      "title": "来源",
+      "type": "text"
+    },
+    "fdNPZj": {
+      "title": "AI筛选状态",
+      "type": "single_select",
+      "enum": [
+        "pending",
+        "scored",
+        "needs_review",
+        "failed"
+      ]
+    },
+    "fbnzHO": {
+      "title": "AI筛选时间",
+      "type": "date_time"
+    },
+    "fInNI7": {
+      "title": "Prompt版本",
+      "type": "text"
+    },
+    "fZXFKn": {
+      "title": "模型",
+      "type": "text"
+    },
+    "fYKDpX": {
+      "title": "AI客户类型",
+      "type": "text"
+    },
+    "f3XMnB": {
+      "title": "AI法规/业务资质",
+      "type": "text"
+    },
+    "faFyWT": {
+      "title": "AI确定产品匹配",
+      "type": "multiple_select",
+      "enum": [
+        "{Tirzepatide",
+        "Semaglutide",
+        "Sermorelin}",
+        "Tirzepatide",
+        "Sermorelin",
+        "Tirzepatide (bulk powder API",
+        "1 g/g",
+        "repackaged in 5 g / 100 g / 500 g / 1000 g jars under NDC 38779-3372)",
+        "PEG-MGF",
+        "Cagrilintide"
+      ]
+    },
+    "fdAzaf": {
+      "title": "AI相关机会",
+      "type": "multiple_select",
+      "enum": [
+        "{Retatrutide}",
+        "Retatrutide",
+        "Broader peptide API portfolio distributed to the compounding market (not verified in this record but consistent with Medisca`s compounding-ingredient business)",
+        "RUO / research-grade peptide supply channel",
+        "Semaglutide",
+        "Anti-obesity medication R&D context (GLP-1/GIP-class market intelligence)",
+        "Competitive intelligence on obesity therapeutics space"
+      ]
+    },
+    "fKIGiT": {
+      "title": "AI外购可能",
+      "type": "single_select",
+      "enum": [
+        "Strong",
+        "Weak",
+        "Unclear",
+        "Medium"
+      ]
+    },
+    "fHUeUB": {
+      "title": "AI需求证据",
+      "type": "text"
+    },
+    "fFn8xY": {
+      "title": "AI联系人质量",
+      "type": "text"
+    },
+    "fxxDQQ": {
+      "title": "AI商业匹配",
+      "type": "single_select",
+      "enum": [
+        "Strong",
+        "Weak",
+        "Medium",
+        "Unclear"
+      ]
+    },
+    "fYT0vU": {
+      "title": "AI线索层级",
+      "type": "single_select",
+      "enum": [
+        "A",
+        "S",
+        "C",
+        "Exclude",
+        "B",
+        "B1"
+      ]
+    },
+    "fsj5Tu": {
+      "title": "AI置信度",
+      "type": "single_select",
+      "enum": [
+        "Medium",
+        "High",
+        "Low"
+      ]
+    },
+    "fLXobY": {
+      "title": "AI主要原因",
+      "type": "text"
+    },
+    "fckGLZ": {
+      "title": "AI信息缺口",
+      "type": "text"
+    },
+    "fj5OiZ": {
+      "title": "AI关键证据",
+      "type": "text"
+    },
+    "fdlOPs": {
+      "title": "AI高价值客户相似度",
+      "type": "single_select",
+      "enum": [
+        "Low",
+        "Unknown"
+      ]
+    },
+    "fKZ81j": {
+      "title": "AI预计成交价值档位",
+      "type": "single_select",
+      "enum": [
+        "Unknown",
+        "Medium",
+        "Developing"
+      ]
+    },
+    "frToZy": {
+      "title": "AI复购潜力",
+      "type": "single_select",
+      "enum": [
+        "Low",
+        "Medium",
+        "Unknown"
+      ]
+    },
+    "fTVdpu": {
+      "title": "AI渠道价值潜力",
+      "type": "single_select",
+      "enum": [
+        "Low"
+      ]
+    },
+    "flezkS": {
+      "title": "AI终端客户价值潜力",
+      "type": "single_select",
+      "enum": [
+        "Low",
+        "Medium",
+        "Unknown"
+      ]
+    },
+    "fTnHbV": {
+      "title": "AI价值潜力评分",
+      "type": "progress"
+    },
+    "fVByTe": {
+      "title": "AI价值判断依据",
+      "type": "text"
+    },
+    "fN4DcO": {
+      "title": "AI价值归因可信度",
+      "type": "single_select",
+      "enum": [
+        "High",
+        "Low",
+        "Medium"
+      ]
+    },
+    "f0WzXA": {
+      "title": "联系人姓名",
+      "type": "text"
+    },
+    "ftkBKr": {
+      "title": "联系邮箱",
+      "type": "email"
+    },
+    "fRQqcy": {
+      "title": "联系电话",
+      "type": "phone"
+    },
+    "fieFRq": {
+      "title": "Whatsapp",
+      "type": "text"
+    },
+    "fIjfiR": {
+      "title": "LinkedIn",
+      "type": "url"
+    },
+    "fIt20Z": {
+      "title": "联系人职位",
+      "type": "text"
+    },
+    "f4B6LN": {
+      "title": "联系人来源",
+      "type": "single_select",
+      "enum": [
+        "公司官网",
+        "搜索",
+        "FDA",
+        "ImportYeti",
+        "LinkedIn",
+        "其他"
+      ]
+    },
+    "fZPMi6": {
+      "title": "联系人评分",
+      "type": "number"
+    },
+    "fQ8kSl": {
+      "title": "公司网站",
+      "type": "url"
+    },
+    "fPKRRA": {
+      "title": "公司地址",
+      "type": "text"
+    },
+    "fqqDxq": {
+      "title": "地址州",
+      "type": "text"
+    },
+    "f0Yti8": {
+      "title": "AI建议邮件主题",
+      "type": "text"
+    },
+    "ffskAQ": {
+      "title": "AI建议邮件正文",
+      "type": "text"
+    },
+    "fV8if9": {
+      "title": "邮件触达状态",
+      "type": "single_select",
+      "enum": [
+        "not_contacted",
+        "contacted",
+        "bounced"
+      ]
+    },
+    "fxMuPL": {
+      "title": "首次触达时间",
+      "type": "date_time"
+    },
+    "fdOnmV": {
+      "title": "邮件发送时间",
+      "type": "date_time"
+    },
+    "fhs0EN": {
+      "title": "触达渠道",
+      "type": "single_select",
+      "enum": [
+        "email"
+      ]
+    },
+    "fKeBtp": {
+      "title": "下一步行动",
+      "type": "text"
+    },
+    "f9Eijq": {
+      "title": "回复状态",
+      "type": "single_select",
+      "enum": []
+    },
+    "fGHNFV": {
+      "title": "邮件回复时间",
+      "type": "date_time"
+    },
+    "fnp1mz": {
+      "title": "回复情绪",
+      "type": "single_select",
+      "enum": []
+    },
+    "fXTckA": {
+      "title": "是否有效回复",
+      "type": "single_select",
+      "enum": []
+    },
+    "fisll5": {
+      "title": "跟进结果备注",
+      "type": "text"
+    },
+    "f1Klea": {
+      "title": "CRM关系",
+      "type": "single_select",
+      "enum": [
+        "Existing / In Progress",
+        "Unknown"
+      ]
+    },
+    "f7B8lO": {
+      "title": "人工客户类型",
+      "type": "text"
+    },
+    "fbqocb": {
+      "title": "人工产品匹配",
+      "type": "text"
+    },
+    "fMLIXk": {
+      "title": "人工商业匹配",
+      "type": "single_select",
+      "enum": [
+        "中",
+        "高",
+        "低 "
+      ]
+    },
+    "fCwL3m": {
+      "title": "人工线索层级",
+      "type": "text"
+    },
+    "f7UKeE": {
+      "title": "人工置信度",
+      "type": "single_select",
+      "enum": [
+        "中",
+        "高",
+        "低"
+      ]
+    },
+    "fS0Q2C": {
+      "title": "AI判断是否正确",
+      "type": "single_select",
+      "enum": [
+        "是",
+        "否",
+        "部分"
+      ]
+    },
+    "f97dgY": {
+      "title": "修正原因",
+      "type": "text"
+    },
+    "fj0BWj": {
+      "title": "审核人",
+      "type": "user"
+    },
+    "fqH37P": {
+      "title": "审核时间",
+      "type": "date_time"
+    },
+    "fl0BZQ": {
+      "title": "是否进入CRM",
+      "type": "single_select",
+      "enum": [
+        "False"
+      ]
+    },
+    "fXFokZ": {
+      "title": "CRM客户",
+      "type": "text"
+    },
+    "f7hjWy": {
+      "title": "关联FDA503B设施",
+      "type": "text"
+    },
+    "fvNOVO": {
+      "title": "关联APC客户源",
+      "type": "text"
+    },
+    "fo5IWK": {
+      "title": "关联",
+      "type": "text"
+    },
+    "fZ8oVR": {
+      "title": "关联-FDA503A药房(副本)",
+      "type": "text"
+    }
+  }
+}

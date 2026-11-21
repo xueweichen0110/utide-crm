@@ -4,8 +4,11 @@
 (开发建议 / 评分结果版本) have no real field IDs yet: they are resolved from
 verified sheet metadata and passed as ``extra_fields``; never fabricated here.
 
-Text references are display values, not WeCom relation cells. No API calls here.
+Existing text references are display values. Verified link columns use
+separate names and remote record identifiers.
 """
+from app.mappings.wecom_cells import relation_cell, single_select_cell
+
 MAIL_WORKBENCH_FIELDS = {
     'record_id': ('fmH4ne', '邮件跟进编号'),
     'lead_id': ('ftcpaA', '关联线索编号'),
@@ -35,19 +38,32 @@ MAIL_WORKBENCH_OPTIONAL_FIELDS = {
     'development_advice': '开发建议',
     'score_result_version': '评分结果版本',
 }
+# Webhook-only display extension. Keep legacy two-column advice configuration
+# separate so its existing all-or-nothing validation remains unchanged.
+MAIL_WORKBENCH_EXTRA_DISPLAY_FIELDS = {'first_touch_at': '首次触达时间', 'lead_relation': '关联 AI 线索'}
+# Confirmed webhook schema, 2026-11-18. The score-version column fPvrR3 is
+# still single_select; it must not receive text until its schema is confirmed.
+MAIL_WEBHOOK_OPTIONAL_SCHEMA = {
+    'development_advice': {'field_id': 'fxDldB', 'type': 'text'},
+    'lead_relation': {'field_id': 'ftcpaA', 'type': 'two_way_link_records'},
+}
 SINGLE_SELECT = frozenset({'mail_type', 'delivery_status'})
+SCORE_VERSION_SELECT_FIELD_ID = 'fPvrR3'
 
 
 def _fields(extra_fields):
     fields = dict(MAIL_WORKBENCH_FIELDS)
+    if (extra_fields or {}).get('lead_relation') == fields['lead_id'][0]:
+        del fields['lead_id']
     for name, field_id in (extra_fields or {}).items():
-        if name not in MAIL_WORKBENCH_OPTIONAL_FIELDS:
+        optional_titles = {**MAIL_WORKBENCH_OPTIONAL_FIELDS, **MAIL_WORKBENCH_EXTRA_DISPLAY_FIELDS}
+        if name not in optional_titles:
             raise ValueError('未知的可选字段：' + str(name))
         if name in fields:
             raise ValueError('可选字段与既有字段重名：' + str(name))
         if not isinstance(field_id, str) or not field_id.strip():
             raise ValueError('可选字段ID必须是非空文本：' + str(name))
-        fields[name] = (field_id, MAIL_WORKBENCH_OPTIONAL_FIELDS[name])
+        fields[name] = (field_id, optional_titles[name])
     return fields
 
 
@@ -64,15 +80,20 @@ def encode_mail_workbench(values, options, extra_fields=None):
     for name, value in values.items():
         if value is None:
             continue
+        field_id, title = fields[name]
+        if name == 'lead_relation':
+            links = relation_cell(value)
+            if links:
+                result[field_id] = links
+            continue
         if not isinstance(value, str):
             raise ValueError('展示字段须先转换为明确文本：' + name)
-        field_id, title = fields[name]
-        if name in SINGLE_SELECT:
+        if name in SINGLE_SELECT or (name == 'score_result_version' and field_id == SCORE_VERSION_SELECT_FIELD_ID):
             if not value:
                 continue
             if value not in options.get(name, ()):
                 raise ValueError('单选选项尚未配置或未核实：' + title)
-            result[field_id] = [{'text': value}]
+            result[field_id] = single_select_cell(value)
         else:
             result[field_id] = value
     return result

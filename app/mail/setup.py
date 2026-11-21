@@ -101,7 +101,7 @@ def saved_account(actor):
     path = PRIVATE / (actor + '.enc')
     if not path.exists():
         return None
-    cipher = Fernet(key_file('encryption.key', Fernet.generate_key))
+    cipher = Fernet((PRIVATE / 'encryption.key').read_bytes())
     return json.loads(cipher.decrypt(path.read_bytes()))
 
 

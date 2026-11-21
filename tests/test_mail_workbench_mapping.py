@@ -49,6 +49,27 @@ class WorkbenchMappingTests(unittest.TestCase):
     def test_missing_values_do_not_erase_or_invent(self):
         self.assertEqual(encode_mail_workbench({'reply_at': None, 'delivery_status': ''}, {}), {})
 
+    def test_verified_relation_and_score_option_encode_as_distinct_cells(self):
+        fields = {'lead_relation': 'fNEW', 'score_result_version': 'fPvrR3'}
+        cells = encode_mail_workbench(
+            {'lead_id': 'LS-000609', 'lead_relation': ['ma0KGO', 'ma0KGO'],
+             'score_result_version': 'V3'},
+            {'score_result_version': ['V3']}, fields)
+        self.assertEqual(cells['ftcpaA'], 'LS-000609')
+        self.assertEqual(cells['fNEW'], [{'record_id': 'ma0KGO'}])
+        self.assertEqual(cells['fPvrR3'], [{'text': 'V3'}])
+        with self.assertRaises(ValueError):
+            encode_mail_workbench({'lead_relation': 609}, {}, fields)
+        with self.assertRaises(ValueError):
+            encode_mail_workbench({'score_result_version': 'A'}, {}, fields)
+
+    def test_converted_lead_column_accepts_only_remote_record_ids(self):
+        fields = {'lead_relation': 'ftcpaA'}
+        self.assertEqual(encode_mail_workbench({'lead_relation': 'ma0KGO'}, {}, fields),
+                         {'ftcpaA': [{'record_id': 'ma0KGO'}]})
+        with self.assertRaises(ValueError):
+            encode_mail_workbench({'lead_id': 'LS-000609'}, {}, fields)
+
 
 if __name__ == '__main__':
     unittest.main()

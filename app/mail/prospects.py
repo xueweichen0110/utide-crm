@@ -31,7 +31,12 @@ PREVIEW_TTL = timedelta(minutes=30)
 TOKEN_RE = re.compile(r'^pp\.[0-9a-f]{32}$')
 EMAIL_RE = re.compile(r'^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$')
 UPDATE_FIELDS = {'company_name', 'source_id', 'source_ref', 'import_batch_id',
-                 'experiment_batch_id', 'processing_status'}
+                 'experiment_batch_id', 'processing_status', 'development_advice'}
+
+
+def current_development_advice(row):
+    manual = (row.get('extended_data') or {}).get('manual_development_advice') or {}
+    return manual.get('text') or (row.get('score_snapshot') or {}).get('next_action') or ''
 
 
 def company_key(value):
@@ -62,6 +67,9 @@ class ProspectSource(BaseModel):
 
 
 class ProspectAction(BaseModel):
+    target_kind: str = Field(default="mail_prospect", pattern="^(mail_prospect|ai_lead)$")
+    records: list[dict] = Field(default_factory=list, max_length=200)
+    contact_kinds: dict[str, dict[str, str]] = Field(default_factory=dict)
     model_config = ConfigDict(extra='forbid')
     action: str
     operation: str | None = None
@@ -151,6 +159,10 @@ def plan_preview(operation, company_name, contacts, fields, existing=None, sourc
     if operation == 'update':
         if not existing:
             raise ValueError('更新待触达记录需要有效编号')
+        if 'development_advice' in fields:
+            value = fields['development_advice']
+            if not isinstance(value, str) or not value.strip() or len(value) > 4000:
+                raise ValueError('development_advice requires nonempty text up to 4000 characters')
         unknown = set(fields) - UPDATE_FIELDS
         if unknown:
             raise ValueError('不允许通过录入接口修改：' + '、'.join(sorted(unknown)))
@@ -160,7 +172,7 @@ def plan_preview(operation, company_name, contacts, fields, existing=None, sourc
         if 'company_name' in fields and not str(fields['company_name']).strip():
             raise ValueError('公司名称不能清空；如公司名称有误，请说明正确名称与依据')
         changes = {key: value for key, value in fields.items()
-                   if str(value or '') != str(existing.get(key) or '')}
+                   if str(value or '') != str((current_development_advice(existing) if key == 'development_advice' else existing.get(key)) or '')}
         if not changes:
             return {'state': 'no_change', 'prospect_code': existing['prospect_code'],
                     'message': '资料与当前记录一致，未生成写入预览。'}
@@ -351,6 +363,7 @@ class ProspectService:
                 'evidence': {'note': action.evidence_note or action.reason, 'file_ref': action.file_ref,
                              'origin': 'agent_intake'},
                 'changes': plan.get('changes') or {},
+                'expected_revision': (existing or {}).get('revision'),
             }
             advisory = self._advisories(principal, cur, payload, existing)
             scope_hash = hashlib.sha256(json.dumps(payload, sort_keys=True,
@@ -439,14 +452,33 @@ class ProspectService:
                 if operation == 'append_contact':
                     action_name = 'contact_appended'
                 else:
+                    cur.execute('SELECT revision FROM mail_prospects WHERE id=%s FOR UPDATE', (prospect_id,))
+                    revision = cur.fetchone()['revision']
+                    if payload.get('expected_revision') is None or revision != payload['expected_revision']:
+                        raise ValueError('record changed; generate a fresh preview')
                     changes = payload['changes']
-                    assignments = ', '.join(f'{key}=%s' for key in changes)
+                    if set(changes) - UPDATE_FIELDS:
+                        raise ValueError('unsupported update field')
+                    stored_changes = dict(changes)
+                    if 'development_advice' in stored_changes:
+                        text = stored_changes.pop('development_advice')
+                        if not isinstance(text,str) or not text.strip() or len(text)>4000:
+                            raise ValueError('invalid development advice')
+                        extended = dict(existing.get('extended_data') or {})
+                        extended['manual_development_advice'] = {
+                            'text': text, 'actor': principal.userid,
+                            'reason': payload['evidence'].get('note') or '',
+                            'updated_at': datetime.now(timezone.utc).isoformat()}
+                        stored_changes['extended_data'] = Jsonb(extended)
+                    if 'company_name' in stored_changes:
+                        stored_changes['company_key'] = company_key(stored_changes['company_name'])
+                    assignments = ', '.join(f'{key}=%s' for key in stored_changes)
                     cur.execute(f'''UPDATE mail_prospects SET {assignments},revision=revision+1,updated_at=NOW()
-                        WHERE id=%s''', (*changes.values(), prospect_id))
+                        WHERE id=%s''', (*stored_changes.values(), prospect_id))
                     cur.execute('''INSERT INTO mail_prospect_events(prospect_id,actor_userid,action,detail)
                         VALUES (%s,%s,'updated',%s)''',
                         (prospect_id, principal.userid,
-                         Jsonb({'changes': changes, 'before': {k: existing.get(k) for k in changes},
+                         Jsonb({'changes': changes, 'before': {k: (current_development_advice(existing) if k == 'development_advice' else existing.get(k)) for k in changes},
                                 'reason': payload['evidence'].get('note') or ''})))
                     action_name = 'updated'
             if operation in ('create', 'append_contact') and not reuse_code:
@@ -562,6 +594,7 @@ class ProspectService:
                 for row in rows:
                     row['advice_result_id'] = latest.get(row['id'], '')
         for row in rows:
+            row['current_development_advice'] = current_development_advice(row)
             row['score_snapshot'] = row.get('score_snapshot') or {}
             row['projection_state'] = (row.get('projection') or {}).get('state')
             row.pop('projection', None)
@@ -645,7 +678,7 @@ class ProspectService:
                            '本动作不生成、不保存草稿，也不发送邮件。'}
 
     # ---------- linking ----------
-    def link_sent_mail(self, actor, mailbox, limit=200):
+    def link_sent_mail(self, actor, mailbox, limit=200, *, screened_only=False):
         principal = self.principal_loader(actor)
         counts = {'linked': 0, 'needs_review': 0, 'replies_linked': 0}
         with self.connect() as conn:
@@ -657,6 +690,10 @@ class ProspectService:
                     ORDER BY cei.id LIMIT %s''', (actor, mailbox, max(1, min(500, limit))))
                 sends = cur.fetchall()
                 for row in sends:
+                    if screened_only:
+                        from app.mail.business_screening import projection_gate
+                        if not projection_gate(cur, row, actor, mailbox):
+                            continue
                     addresses, _ = outbound_recipients(dict(row))
                     if not addresses:
                         continue
@@ -684,6 +721,10 @@ class ProspectService:
                       AND NOT EXISTS (SELECT 1 FROM mail_prospect_links l WHERE l.interaction_id=cei.id)
                     ORDER BY cei.id LIMIT %s''', (actor, mailbox, max(1, min(500, limit))))
                 for row in cur.fetchall():
+                    if screened_only:
+                        from app.mail.business_screening import projection_gate
+                        if not projection_gate(cur, row, actor, mailbox):
+                            continue
                     cur.execute('''SELECT DISTINCT l.prospect_id FROM mail_prospect_links l
                         JOIN customer_email_interactions s ON s.id=l.interaction_id
                         WHERE l.state='linked' AND s.actor_userid=%s AND s.mailbox=%s
@@ -1066,6 +1107,26 @@ class ProspectService:
 
 def handle_prospect_action(principal, data):
     action = ProspectAction.model_validate(data)
+    from app.screening.intake_service import ScreeningIntakeService
+    intake = ScreeningIntakeService()
+    if action.target_kind == 'ai_lead':
+        if action.action == 'list' and not set(data)-{'action','target_kind','q','limit'}:
+            from app.screening.followup import search
+            return search(principal, action.q, action.limit)
+        if action.action == 'preview' and action.operation == 'update' and not set(data)-{
+                'action','target_kind','operation','prospect_code','fields','contacts'}:
+            from app.screening.followup import preview
+            return preview(principal, action.prospect_code, {**action.fields,
+                           **({'contacts': data['contacts']} if 'contacts' in data else {})})
+        if action.action not in ('preview','import_preview') or set(data)-{'action','target_kind','records','file_id','mapping_hints','same_name_policy','source_name','contact_kinds'}:
+            raise ValueError('AI线索录入请提供结构化records并先预览；确认由原批次通道处理')
+        return intake.preview_file(principal, action) if action.file_id else intake.preview(principal, action.records)
+    if action.action == 'confirm' and action.confirmation_token and intake.owns_confirmation(principal.userid, action.confirmation_token):
+        if set(data)-{'action','confirmation_token'}: raise ValueError('确认必须单独提交原凭证')
+        return intake.confirm(principal, action.confirmation_token)
+    if action.action == 'import_cancel' and action.import_batch_id and intake.owns_confirmation(principal.userid,batch=action.import_batch_id):
+        if set(data)-{'action','import_batch_id'}: raise ValueError('取消必须单独提交原批次')
+        return intake.cancel(principal, action.import_batch_id)
     if action.action == 'confirm':
         if not action.confirmation_token:
             raise ValueError('确认必须单独提交原预览令牌')
