@@ -11,7 +11,7 @@
       │
       ▼
 OpenClaw 智能体（wecom-crm / wecom-crm-production）
-      │  只能调用 6 个 utide_* 工具，无法访问数据库或 Shell
+      │  只能调用插件声明的 utide_* 工具，无法访问数据库或 Shell
       ▼
 utide-crm-tools 插件（Node）
       │  用 bridge.key 对请求签名，注入可信发送人身份
@@ -34,10 +34,12 @@ PostgreSQL
 
 ## 仓库结构
 
+按业务归属：`mail` 管邮箱、收发与草稿，`crm` 管客户、联系人、商机与销售活动；打分、公司查找、联系人查找分别作为原子能力。当前路径、依赖和正式/本地状态见 [模块架构](docs/module-architecture.md)。联系人查找目前位于 `lead_scoring/`，不代表它属于评分业务；目录尚未迁移。
+
 | 路径 | 说明 |
 | --- | --- |
 | `app/` | FastAPI 后端：路由、权限、邮箱、线索、情报、公司调查 |
-| `utide-crm-tools/` | OpenClaw 工具插件（TypeScript），定义 6 个 `utide_*` 工具 |
+| `utide-crm-tools/` | OpenClaw 工具插件（TypeScript），声明受控的 `utide_*` 工具 |
 | `modules/wecom_entry/` | 企微入口模块（欢迎语、配对提示、请求分流） |
 | `scripts/` | 运维入口、数据回填与发布打包脚本 |
 | `tests/` | pytest 用例 |
@@ -49,7 +51,7 @@ PostgreSQL
 
 ## 快速开始（本地开发）
 
-要求：Python 3.12、Node 24、PostgreSQL 16。
+要求：Python 3.12、Node 22、PostgreSQL 16。
 
 ```bash
 python -m venv .venv
@@ -119,7 +121,7 @@ PYTHONPATH=. python stop_dev.py
 
 | 入口 | 协议 | 文档 |
 | --- | --- | --- |
-| 模型工具 | 6 个 `utide_*` 工具 | [接口参考 §3](docs/api-reference.md) |
+| 模型工具 | 插件声明的 `utide_*` 工具 | [接口参考 §3](docs/api-reference.md) |
 | HTTP API | FastAPI，仅接受可信通道签名请求 | [接口参考 §4–5](docs/api-reference.md) |
 | 命令网关 | `POST /api/agent/chat`，四类 action | [接口参考 §6](docs/api-reference.md) |
 
@@ -127,16 +129,13 @@ PYTHONPATH=. python stop_dev.py
 
 ## 部署
 
-容器化部署使用 Docker Compose：
+仓库提供按环境拆分的 Compose 文件。本地开发：
 
 ```bash
-docker compose up -d
+docker compose -f compose.dev.yml up -d
 ```
 
-多环境（开发 / 测试 / 正式）与发布流程见：
-
-- [服务器部署](docs/server-deployment.md)
-- [双环境邮件发布固定流程](docs/双环境邮件发布固定流程.md)
+测试与正式环境的镜像、卷、网络与发布流程由目标环境配置维护，不在仓库内保存真实 env。环境拓扑、人员开通与排障见[项目交接与运维手册](docs/project-handover.md)。
 
 ## 测试
 
