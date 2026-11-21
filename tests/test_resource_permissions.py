@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from fastapi import HTTPException
-from app.access_control import Principal, reject_identity_parameters
+from app.access_control import Principal, effective_grants, reject_identity_parameters
 from app.agent.service import LocalAgentService
 from app.mail.accounts import authorize_mail, mail_environment
 
@@ -15,6 +15,12 @@ class Repo:
 
 class PermissionsTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict('os.environ', {
+            'UTIDE_MAIL_PILOT_USERS': '',
+            'UTIDE_MAIL_MAX_USERS': '2',
+            'UTIDE_MAIL_ACCOUNTS_JSON':
+                '{"QiGang":{"address":"qigang@utidebio.com","password_env":"TEST_MAIL_PASSWORD"}}',
+        }))
         self.admin=principal('cxw',[('crm','admin'),('ai_crm','admin')])
         self.qigang=principal('QiGang',[('crm','admin'),('ai_crm','admin'),('mail:qigang@utidebio.com','read_own'),('mail:qigang@utidebio.com','write_own')])
         self.sales=principal('sales-a',[('crm','read_own'),('crm','write_own'),('ai_crm','read_all')], 'crm-a')
@@ -52,7 +58,9 @@ class PermissionsTest(unittest.TestCase):
         calls=[]
         service=LocalAgentService(Repo(),lambda a,t: calls.append(a) or {'ok':True,'output':''})
         with patch('app.agent.service.load_principal',return_value=self.qigang):
-            token=service.handle('为 LS-000001 创建草稿',actor_userid='QiGang')['confirmation_token']
+            result=service.handle('为 LS-000001 创建草稿',actor_userid='QiGang')
+            self.assertEqual(result['type'],'confirmation',result.get('message'))
+            token=result['confirmation_token']
         with patch('app.agent.service.load_principal',return_value=self.admin):
             self.assertEqual(service.handle('',token,'cxw')['type'],'forbidden')
         revoked=principal('QiGang',[('crm','admin')])
@@ -77,3 +85,26 @@ class PermissionsTest(unittest.TestCase):
         self.assertEqual(service.handle('列出客户')['type'],'forbidden')
 
 if __name__=='__main__': unittest.main()
+
+
+class SharedPoolTests(unittest.TestCase):
+    def test_active_account_gets_pool_read_only(self):
+        grants = effective_grants([('crm','read_own')])
+        self.assertIn(('ai_crm','read_all'), grants)
+        self.assertNotIn(('ai_crm','write_all'), grants)
+
+    def test_customer_and_mail_are_not_inferred(self):
+        grants = effective_grants([('crm','read_own'),('crm','write_own')])
+        self.assertNotIn(('crm','read_all'), grants)
+        self.assertNotIn(('crm','write_all'), grants)
+        self.assertFalse(any(resource == 'mail' for resource, _ in grants))
+
+    def test_shared_pool_write_needs_explicit_grant(self):
+        read_only = Principal('sales-b','crm-b','sales-b',
+                              effective_grants([('crm','read_own')]))
+        read_only.require('ai_crm','read','someone-else')
+        with self.assertRaises(HTTPException):
+            read_only.require('ai_crm','write','someone-else')
+        writer = Principal('sales-b','crm-b','sales-b',
+                           effective_grants([('ai_crm','write_all')]))
+        writer.require('ai_crm','write','someone-else')

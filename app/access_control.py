@@ -76,6 +76,15 @@ class Principal:
         raise HTTPException(403, '无此资源操作权限')
 
 
+def effective_grants(grants):
+    """The AI lead pool is shared read-only; writing stays explicit.
+
+    A shared pool never grants customer tables or mailbox bodies, and it must
+    not hand every active account write access by default.
+    """
+    return frozenset(grants) | {('ai_crm', 'read_all')}
+
+
 def load_principal(userid):
     if not userid:
         raise HTTPException(401, '缺少可信发送人身份')
@@ -86,7 +95,7 @@ def load_principal(userid):
             if not user:
                 raise HTTPException(403, '账号未授权或已停用')
             cur.execute('SELECT resource, scope FROM user_resource_permissions WHERE wecom_userid=%s', (userid,))
-            grants = frozenset((r['resource'], r['scope']) for r in cur.fetchall())
+            grants = effective_grants((r['resource'], r['scope']) for r in cur.fetchall())
     return Principal(userid, user['crm_salesperson_userid'], user['display_name'], grants)
 
 

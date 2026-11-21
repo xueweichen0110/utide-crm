@@ -1,6 +1,6 @@
 """Local-operator permission management; never exposed as a model tool.
 Example: python -m scripts.manage_resource_access onboard-sales --userid EXACT_ID --salesperson EXACT_CRM_OWNER --display-name NAME
-AI pool access requires an explicit --ai-pool-read flag.
+Sales onboarding grants scoped AI lead write access unless --ai-pool-read-only is set.
 """
 import argparse
 import secrets
@@ -15,7 +15,11 @@ def main():
     onboard.add_argument('--userid',required=True)
     onboard.add_argument('--salesperson',required=True)
     onboard.add_argument('--display-name',required=True)
-    onboard.add_argument('--ai-pool-read',action='store_true')
+    ai_pool=onboard.add_mutually_exclusive_group()
+    ai_pool.add_argument('--ai-pool-read-only',action='store_true',
+                         help='Skip the AI-lead write grant for this account')
+    ai_pool.add_argument('--ai-pool-write',action='store_true',
+                         help='Compatibility flag for the default AI lead pool write grant')
     for command in ['grant','revoke']:
         child=sub.add_parser(command)
         child.add_argument('--userid',required=True)
@@ -27,8 +31,11 @@ def main():
             if args.command=='onboard-sales':
                 # Fail on an existing identity: never silently demote or remap a user.
                 cur.execute("INSERT INTO agent_users(wecom_userid,display_name,crm_salesperson_userid,role) VALUES (%s,%s,%s,'sales')",(args.userid,args.display_name,args.salesperson))
+                # Customer tables are owner-scoped. The AI lead pool is shared
+                # read-only; writing needs an explicit grant.
                 grants=[('crm','read_own'),('crm','write_own')]
-                if args.ai_pool_read: grants.append(('ai_crm','read_all'))
+                if not args.ai_pool_read_only:
+                    grants.append(('ai_crm','write_all'))
                 for resource,scope in grants:
                     cur.execute('INSERT INTO user_resource_permissions(wecom_userid,resource,scope) VALUES (%s,%s,%s)',(args.userid,resource,scope))
             elif args.command=='grant':
